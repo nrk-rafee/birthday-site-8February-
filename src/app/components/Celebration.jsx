@@ -1,1480 +1,769 @@
-
 "use client";
+import React, { useState, useRef, useEffect } from "react";
 
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import confetti from "canvas-confetti";
+const CANDLE_POSITIONS = [
+  { id: 1, left: "24%", top: "14px", color: "#ff7eb3" },
+  { id: 2, left: "37%", top: "6px", color: "#7afcff" },
+  { id: 3, left: "50%", top: "16px", color: "#feff9c" },
+  { id: 4, left: "63%", top: "6px", color: "#ff9a9e" },
+  { id: 5, left: "76%", top: "14px", color: "#b5ff7d" },
+];
 
-/* ===============================
-   CANDLE COMPONENT
-================================ */
-
-function Candle({ index, blownOut }) {
-  return (
-    <div className="candle">
-      <div className="candle-flame-wrap">
-        <AnimatePresence>
-          {!blownOut && (
-            <motion.div
-              className="flame"
-              initial={{ opacity: 0, scale: 0 }}
-              animate={{
-                opacity: [1, 0.8, 1],
-                scale: [1, 1.15, 0.92, 1],
-                rotate: [-5, 5, -4, 0],
-              }}
-              exit={{
-                opacity: 0,
-                scale: 0.15,
-                y: -15,
-              }}
-              transition={{
-                duration: 0.45 + index * 0.08,
-                repeat: Infinity,
-              }}
-            />
-          )}
-        </AnimatePresence>
-      </div>
-
-      <div
-        className="candle-stick"
-        style={{
-          background:
-            index % 2 === 0
-              ? "repeating-linear-gradient(135deg,#fff4ce 0px,#fff4ce 5px,#f4a4be 5px,#f4a4be 9px)"
-              : "repeating-linear-gradient(135deg,#fff4ce 0px,#fff4ce 5px,#a9c8ff 5px,#a9c8ff 9px)",
-        }}
-      />
-    </div>
+export default function Celebration({ onComplete, onNext }) {
+  // 'wish' = মোমবাতি নেভানো, 'cut' = কেক কাটা, 'celebrate' = কেক কাটা শেষ
+  const [stage, setStage] = useState("wish");
+  const [candles, setCandles] = useState(
+    CANDLE_POSITIONS.map((c) => ({ ...c, lit: true, smoking: false }))
   );
-}
 
-/* ===============================
-   CAKE ARTWORK
-================================ */
+  // কেক কাটার স্টেট
+  const [sliceProgress, setSliceProgress] = useState(0); // 0 to 100
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragPoints, setDragPoints] = useState([]);
+  const [isSliced, setIsSliced] = useState(false);
+  const [confetti, setConfetti] = useState([]);
 
-function CakeArtwork({ blownOut = false, candles = true }) {
-  return (
-    <div className="cake-artwork">
+  const cakeBoxRef = useRef(null);
+  const lastPosRef = useRef(null);
 
-      {candles && (
-        <div className="candles">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Candle
-              key={i}
-              index={i}
-              blownOut={blownOut}
-            />
-          ))}
-        </div>
-      )}
+  // মোমবাতিতে ট্যাপ করলে আগুন নেভানো ও ধোঁয়া বের করা
+  const handleBlowCandle = (id) => {
+    if (stage !== "wish") return;
 
-      <div className="cake-top">
-        <div className="cake-top-shine" />
+    setCandles((prev) => {
+      const updated = prev.map((c) =>
+        c.id === id && c.lit ? { ...c, lit: false, smoking: true } : c
+      );
 
-        {Array.from({ length: 9 }).map((_, i) => (
-          <div
-            key={i}
-            className="cake-berry"
-            style={{
-              left: `${9 + i * 10}%`,
-              top: i % 2 === 0 ? "30%" : "43%",
-            }}
-          />
-        ))}
+      // সব মোমবাতি নিভে গেছে কি না চেক করা
+      const allOut = updated.every((c) => !c.lit);
+      if (allOut) {
+        setTimeout(() => {
+          setStage("cut");
+        }, 550);
+      }
+      return updated;
+    });
 
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="cake-decoration"
-            style={{
-              left: `${15 + i * 14}%`,
-              top: i % 2 === 0 ? "15%" : "53%",
-            }}
-          >
-            ✿
-          </div>
-        ))}
-      </div>
-
-      <div className="cake-frosting">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div
-            key={i}
-            className={`drip drip-${i}`}
-          />
-        ))}
-      </div>
-
-      <div className="cake-body">
-        <div className="cake-layer-line" />
-        <div className="cake-cream-line" />
-        <div className="cake-layer-line second" />
-
-        <div className="cake-sprinkles">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <span
-              key={i}
-              style={{
-                left: `${5 + i * 8}%`,
-                top: `${20 + (i % 3) * 24}%`,
-                transform: `rotate(${i * 35}deg)`,
-              }}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="cake-bottom">
-        <div className="cake-bottom-cream" />
-      </div>
-
-      <div className="cake-plate">
-        <div />
-      </div>
-    </div>
-  );
-}
-
-/* ===============================
-   ANIMATED FAN
-================================ */
-
-function BirthdayFan({ active }) {
-  return (
-    <div className="fan-visual">
-      <div className="fan-neck" />
-
-      <div className="fan-head">
-        <motion.div
-          className="fan-blades"
-          animate={{ rotate: active ? 360 : 0 }}
-          transition={{
-            duration: 0.35,
-            ease: "linear",
-            repeat: active ? Infinity : 0,
-          }}
-        >
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="fan-blade"
-              style={{
-                transform: `rotate(${i * 90}deg)`,
-              }}
-            />
-          ))}
-        </motion.div>
-
-        <div className="fan-center" />
-      </div>
-
-      <div className="fan-base" />
-    </div>
-  );
-}
-
-/* ===============================
-   MAIN CELEBRATION
-================================ */
-
-export default function Celebration({ onNext }) {
-  const [stage, setStage] = useState("candles");
-  const [fanActive, setFanActive] = useState(false);
-  const [blownOut, setBlownOut] = useState(false);
-
-  const [cutProgress, setCutProgress] = useState(0);
-  const [cut, setCut] = useState(false);
-  const [slicePath, setSlicePath] = useState("");
-
-  const cakeRef = useRef(null);
-  const pointsRef = useRef([]);
-  const timersRef = useRef([]);
-
-  const addTimer = (callback, delay) => {
-    const timer = setTimeout(callback, delay);
-    timersRef.current.push(timer);
+    // ২.৫ সেকেন্ড পর ধোঁয়া মিলিয়ে যাবে
+    setTimeout(() => {
+      setCandles((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, smoking: false } : c))
+      );
+    }, 2500);
   };
 
-  useEffect(() => {
-    return () => {
-      timersRef.current.forEach(clearTimeout);
-    };
-  }, []);
-
-  /* ===============================
-     FAN ACTION
-  ================================ */
-
-  const useFan = () => {
-    if (stage !== "candles" || fanActive) return;
-
-    setFanActive(true);
-
-    // Fan runs and candle flames go out.
-    addTimer(() => {
-      setBlownOut(true);
-    }, 1900);
-
-    // Fan disappears after the candles are extinguished.
-    addTimer(() => {
-      setFanActive(false);
-      setStage("cutting");
-    }, 3000);
+  // কনফেটি তৈরি করা (কেক কাটা শেষ হলে)
+  const triggerConfetti = () => {
+    const colors = ["#ff4d8d", "#ffbe0b", "#3a86ff", "#8338ec", "#06d6a0"];
+    const pieces = Array.from({ length: 42 }).map((_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      delay: Math.random() * 0.6,
+      duration: 1.8 + Math.random() * 1.4,
+      color: colors[i % colors.length],
+      size: 6 + Math.random() * 6,
+    }));
+    setConfetti(pieces);
   };
 
-  /* ===============================
-     POINTER POSITION
-  ================================ */
-
-  const getPoint = (event) => {
-    if (!cakeRef.current) return null;
-
-    const rect = cakeRef.current.getBoundingClientRect();
-
+  // বক্সের ভেতর আঙুল/কার্সর টেনে কেক কাটা
+  const getRelativeCoords = (e) => {
+    if (!cakeBoxRef.current) return null;
+    const rect = cakeBoxRef.current.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     return {
-      x: ((event.clientX - rect.left) / rect.width) * 100,
-      y: ((event.clientY - rect.top) / rect.height) * 100,
+      x: clientX - rect.left,
+      y: clientY - rect.top,
     };
   };
 
-  const makePath = (points) => {
-    if (!points.length) return "";
-
-    return points
-      .map((point, i) =>
-        `${i === 0 ? "M" : "L"} ${point.x} ${point.y}`
-      )
-      .join(" ");
+  const handlePointerDown = (e) => {
+    if (stage !== "cut" || isSliced) return;
+    const pos = getRelativeCoords(e);
+    if (!pos) return;
+    setIsDragging(true);
+    lastPosRef.current = pos;
+    setDragPoints([pos]);
   };
 
-  /* ===============================
-     START CAKE CUT
-  ================================ */
+  const handlePointerMove = (e) => {
+    if (!isDragging || stage !== "cut" || isSliced) return;
+    const pos = getRelativeCoords(e);
+    if (!pos || !lastPosRef.current) return;
 
-  const handlePointerDown = (event) => {
-    if (stage !== "cutting" || cut) return;
+    const dx = pos.x - lastPosRef.current.x;
+    const dy = pos.y - lastPosRef.current.y;
+    const dist = Math.hypot(dx, dy);
 
-    event.preventDefault();
+    if (dist > 3) {
+      lastPosRef.current = pos;
+      setDragPoints((prev) => [...prev.slice(-18), pos]);
 
-    event.currentTarget.setPointerCapture(event.pointerId);
-
-    const point = getPoint(event);
-
-    if (!point) return;
-
-    pointsRef.current = [point];
-
-    setSlicePath(makePath([point]));
-    setCutProgress(0);
-  };
-
-  /* ===============================
-     DRAG TO SLICE
-  ================================ */
-
-  const handlePointerMove = (event) => {
-    if (!pointsRef.current.length || cut) return;
-
-    const point = getPoint(event);
-
-    if (!point) return;
-
-    const points = [
-      ...pointsRef.current,
-      point,
-    ];
-
-    pointsRef.current = points;
-
-    setSlicePath(makePath(points));
-
-    const first = points[0];
-    const last = points[points.length - 1];
-
-    const distance = Math.abs(last.x - first.x);
-
-    const progress = Math.min(
-      100,
-      Math.round((distance / 42) * 100)
-    );
-
-    setCutProgress(progress);
-  };
-
-  /* ===============================
-     FINISH CUTTING
-  ================================ */
-
-  const handlePointerUp = () => {
-    if (!pointsRef.current.length || cut) return;
-
-    const points = pointsRef.current;
-
-    const first = points[0];
-    const last = points[points.length - 1];
-
-    const dx = Math.abs(last.x - first.x);
-    const dy = Math.abs(last.y - first.y);
-
-    pointsRef.current = [];
-
-    // A proper left-to-right or right-to-left swipe is required.
-    if (dx >= 32 && dx > dy * 1.2) {
-      setCutProgress(100);
-      setCut(true);
-
-      addTimer(() => {
-        confetti({
-          particleCount: 120,
-          spread: 100,
-          origin: { y: 0.65 },
-          colors: [
-            "#ff69a9",
-            "#ffc1d9",
-            "#fff0a8",
-            "#ffffff",
-          ],
-        });
-      }, 450);
-    } else {
-      setSlicePath("");
-      setCutProgress(0);
+      setSliceProgress((prev) => {
+        const next = Math.min(100, prev + dist * 0.65);
+        if (next >= 100 && !isSliced) {
+          setIsSliced(true);
+          setIsDragging(false);
+          setStage("celebrate");
+          triggerConfetti();
+        }
+        return next;
+      });
     }
   };
 
-  /* ===============================
-     RENDER
-  ================================ */
+  const handlePointerUp = () => {
+    setIsDragging(false);
+    setDragPoints([]);
+    lastPosRef.current = null;
+  };
 
   return (
-    <motion.main
-      className="birthday-cake-page"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.7 }}
-    >
-
-      {/* BACKGROUND HEARTS */}
-
-      <div className="cake-heart heart-a">♡</div>
-      <div className="cake-heart heart-b">♡</div>
-      <div className="cake-heart heart-c">♥</div>
-      <div className="cake-heart heart-d">♡</div>
-
-      {/* FIXED MAIN WINDOW */}
-
-      <div className="cake-window">
-
-        {/* HEADER */}
-
-        <div className="cake-header">
-          <div className="window-squares">
-            <span />
-            <span />
-            <span />
-          </div>
-
-          <span className="header-name">
-            CAKE.EXE
-          </span>
-        </div>
-
-        {/* WINDOW CONTENT */}
-
-        <div className="cake-content">
-
-          <div className="corner-screw top-left" />
-          <div className="corner-screw top-right" />
-          <div className="corner-screw bottom-left" />
-          <div className="corner-screw bottom-right" />
-
-          {/* CONTENT CHANGES INSIDE THE SAME WINDOW */}
-
-          <AnimatePresence mode="wait">
-
-            {/* =====================
-                CANDLE + FAN STAGE
-            ====================== */}
-
-            {stage === "candles" && (
-              <motion.div
-                key="candles"
-                className="cake-stage"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.5 }}
-              >
-
-                <h2 className="cake-title">
-                  Make a Birthday Wish! ✨
-                </h2>
-
-                <AnimatePresence>
-                  {!blownOut && (
-                    <motion.div
-                      className="fan-section"
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -25 }}
-                    >
-
-                      <BirthdayFan active={fanActive} />
-
-                      <motion.button
-                        type="button"
-                        className="fan-button"
-                        onClick={useFan}
-                        disabled={fanActive}
-                        whileTap={{ scale: 0.92 }}
-                      >
-                        <span>❄</span>
-                        {fanActive
-                          ? "BLOWING..."
-                          : "USE THE FAN"}
-                      </motion.button>
-
-                      <p className="fan-instruction">
-                        Press the button to use the fan
-                      </p>
-
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* WIND EFFECT */}
-
-                <AnimatePresence>
-                  {fanActive && (
-                    <motion.div
-                      className="wind-effect"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                    >
-                      {[0, 1, 2, 3, 4].map((i) => (
-                        <motion.div
-                          key={i}
-                          className="wind-line"
-                          animate={{
-                            x: [-80, 260],
-                            opacity: [0, 1, 0],
-                          }}
-                          transition={{
-                            duration: 0.65,
-                            repeat: Infinity,
-                            delay: i * 0.13,
-                          }}
-                          style={{
-                            top: `${i * 18 + 8}%`,
-                          }}
-                        />
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* CAKE */}
-
-                <div className="cake-display">
-                  <CakeArtwork
-                    blownOut={blownOut}
-                    candles={true}
-                  />
-                </div>
-
-                <p className="cake-bottom-text">
-                  {fanActive
-                    ? "Blowing out your birthday candles... 💨"
-                    : blownOut
-                    ? "Make a wish come true! 💗"
-                    : "Make a wish and let the magic begin! 💗"}
-                </p>
-
-              </motion.div>
-            )}
-
-            {/* =====================
-                CAKE CUTTING STAGE
-            ====================== */}
-
-            {stage === "cutting" && (
-              <motion.div
-                key="cutting"
-                className="cake-stage cutting-stage"
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.6 }}
-              >
-
-                <h2 className="cake-title">
-                  {cut
-                    ? "Happy Birthday, My Girl! 💗"
-                    : "Swipe to Cut the Cake! 🎂"}
-                </h2>
-
-                <p className="cut-instruction">
-                  {cut
-                    ? "Your birthday cake is ready! ✨"
-                    : "Drag your finger/cursor inside box to slice"}
-                </p>
-
-                {/* INTERACTIVE CAKE AREA */}
-
-                <div
-                  ref={cakeRef}
-                  className={`cutting-canvas ${cut ? "is-cut" : ""}`}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerUp}
-                  onPointerCancel={handlePointerUp}
-                >
-
-                  {/* BEFORE CUT */}
-
-                  {!cut && (
-                    <div className="single-cake">
-                      <CakeArtwork
-                        blownOut={true}
-                        candles={true}
-                      />
-                    </div>
-                  )}
-
-                  {/* AFTER CUT */}
-
-                  {cut && (
-                    <div className="cake-split">
-
-                      {/* LEFT PIECE */}
-
-                      <motion.div
-                        className="cake-piece cake-piece-left"
-                        initial={{
-                          x: 0,
-                          y: 0,
-                          rotate: 0,
-                        }}
-                        animate={{
-                          x: -58,
-                          y: 100,
-                          rotate: -17,
-                        }}
-                        transition={{
-                          duration: 1.35,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      >
-                        <CakeArtwork
-                          blownOut={true}
-                          candles={true}
-                        />
-                      </motion.div>
-
-                      {/* RIGHT PIECE */}
-
-                      <motion.div
-                        className="cake-piece cake-piece-right"
-                        initial={{
-                          x: 0,
-                          y: 0,
-                          rotate: 0,
-                        }}
-                        animate={{
-                          x: 58,
-                          y: 72,
-                          rotate: 14,
-                        }}
-                        transition={{
-                          duration: 1.35,
-                          ease: [0.22, 1, 0.36, 1],
-                        }}
-                      >
-                        <CakeArtwork
-                          blownOut={true}
-                          candles={true}
-                        />
-                      </motion.div>
-
-                    </div>
-                  )}
-
-                  {/* LIVE SLICE TRAIL */}
-
-                  {!cut && slicePath && (
-                    <svg
-                      className="slice-svg"
-                      viewBox="0 0 100 100"
-                      preserveAspectRatio="none"
-                    >
-                      <path
-                        d={slicePath}
-                        fill="none"
-                        stroke="rgba(255,255,255,.95)"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-
-                      <path
-                        d={slicePath}
-                        fill="none"
-                        stroke="#f05c9c"
-                        strokeWidth="0.8"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  )}
-
-                </div>
-
-                {/* CUTTING PROGRESS */}
-
-                {!cut && (
-                  <div className="cut-progress-section">
-
-                    <div className="cut-progress-track">
-                      <motion.div
-                        className="cut-progress-fill"
-                        animate={{
-                          width: `${cutProgress}%`,
-                        }}
-                        transition={{
-                          duration: 0.12,
-                        }}
-                      />
-                    </div>
-
-                    <p className="cut-progress-text">
-                      {cutProgress > 0
-                        ? `CUTTING... ${cutProgress}%`
-                        : "READY TO SLICE ✨"}
-                    </p>
-
-                  </div>
-                )}
-
-                {/* NEXT BUTTON */}
-
-                {cut && (
-                  <motion.button
-                    type="button"
-                    className="next-cake-button"
-                    onClick={() => onNext?.()}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 1.4 }}
-                    whileTap={{ scale: 0.94 }}
-                  >
-                    NEXT <span>➜</span>
-                  </motion.button>
-                )}
-
-              </motion.div>
-            )}
-
-          </AnimatePresence>
-
-        </div>
-      </div>
-
-      {/* ===============================
-          COMPLETE CSS
-      ================================ */}
-
-      <style jsx>{`
-
-        .birthday-cake-page {
-          min-height: 100dvh;
+    <div className="celebration-wrapper">
+      <style>{`
+        .celebration-wrapper {
           width: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 18px 12px;
-          overflow: hidden;
-          position: relative;
-          background:
-            radial-gradient(circle at 15% 20%, #fff0f5, transparent 48%),
-            linear-gradient(135deg, #fce2eb, #f9d8c9 55%, #f3d9ed);
-          font-family: monospace;
-        }
-
-        /* HEARTS */
-
-        .cake-heart {
-          position: absolute;
-          color: #f3a6c5;
-          opacity: .5;
-          pointer-events: none;
-          animation: heartFloat 4s ease-in-out infinite;
-        }
-
-        .heart-a {
-          top: 8%;
-          left: 5%;
-          font-size: 43px;
-        }
-
-        .heart-b {
-          top: 17%;
-          right: 10%;
-          font-size: 25px;
-          animation-delay: 1s;
-        }
-
-        .heart-c {
-          bottom: 20%;
-          left: 12%;
-          font-size: 22px;
-          animation-delay: 2s;
-        }
-
-        .heart-d {
-          bottom: 8%;
-          right: 5%;
-          font-size: 48px;
-          animation-delay: .5s;
-        }
-
-        @keyframes heartFloat {
-          0%, 100% {
-            transform: translateY(0);
-          }
-
-          50% {
-            transform: translateY(-13px);
-          }
-        }
-
-        /* MAIN WINDOW - ALWAYS STABLE */
-
-        .cake-window {
-          position: relative;
-          z-index: 2;
-          width: min(100%, 560px);
-          height: min(78dvh, 760px);
-          min-height: 480px;
+          min-height: 460px;
           display: flex;
           flex-direction: column;
-          border: 4px solid #42142e;
-          border-radius: 9px;
-          background: #fffaf1;
-          box-shadow:
-            8px 10px 0 #42142e,
-            0 25px 60px rgba(80,20,50,.15);
-          overflow: hidden;
-        }
-
-        .cake-header {
-          height: 60px;
-          min-height: 60px;
-          display: flex;
+          align-items: center;
           justify-content: space-between;
-          align-items: center;
-          padding: 0 19px;
-          background: #f451a0;
-          border-bottom: 4px solid #42142e;
-        }
-
-        .window-squares {
-          display: flex;
-          gap: 9px;
-        }
-
-        .window-squares span {
-          width: 19px;
-          height: 19px;
-          border: 2px solid #42142e;
-          background: #ffd6e7;
-        }
-
-        .header-name {
-          color: #42142e;
-          font-size: 14px;
-          font-weight: 900;
-          letter-spacing: 2px;
-        }
-
-        .cake-content {
+          padding: 16px 12px 22px;
+          box-sizing: border-box;
           position: relative;
-          flex: 1;
-          min-height: 0;
           overflow: hidden;
-          background: #fffaf1;
+          user-select: none;
+          -webkit-user-select: none;
+          font-family: 'Comic Sans MS', 'Chalkboard SE', 'Poppins', sans-serif;
         }
 
-        /* CORNER SCREWS */
-
-        .corner-screw {
-          position: absolute;
-          z-index: 10;
-          width: 12px;
-          height: 12px;
-          border-radius: 50%;
-          border: 1px solid #777;
-          background: #e5e5e5;
-        }
-
-        .top-left {
-          top: 12px;
-          left: 12px;
-        }
-
-        .top-right {
-          top: 12px;
-          right: 12px;
-        }
-
-        .bottom-left {
-          bottom: 12px;
-          left: 12px;
-        }
-
-        .bottom-right {
-          bottom: 12px;
-          right: 12px;
-        }
-
-        /* STAGES */
-
-        .cake-stage {
-          position: absolute;
-          inset: 0;
-          display: flex;
-          align-items: center;
-          flex-direction: column;
-          justify-content: center;
-          padding: 24px 12px;
-          overflow: hidden;
-        }
-
-        .cake-title {
-          position: relative;
-          z-index: 5;
-          color: #e75a9b;
-          font-size: clamp(19px, 4.5vw, 29px);
-          font-weight: 900;
+        /* উপরের ইন্সট্রাকশন হেডার */
+        .wish-header {
           text-align: center;
-          line-height: 1.3;
-          text-shadow: 1px 2px 0 rgba(100,30,60,.12);
-          margin-bottom: 12px;
+          z-index: 10;
+          min-height: 76px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          transition: all 0.4s ease;
         }
 
-        /* FAN */
+        .wish-title {
+          font-size: 1.55rem;
+          font-weight: 800;
+          color: #e64980;
+          text-shadow: 0 2px 0 #ffd6e5;
+          margin: 0 0 6px;
+          animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
 
-        .fan-section {
-          height: 130px;
+        .wish-subtitle {
+          font-size: 0.88rem;
+          color: #5c4b51;
+          margin: 0;
+          background: rgba(255, 224, 236, 0.65);
+          padding: 5px 14px;
+          border-radius: 999px;
+          border: 1px dashed #f783ac;
+        }
+
+        /* কেক কাটার ইন্টারঅ্যাক্টিভ বক্স */
+        .cake-stage-box {
+          position: relative;
+          width: 100%;
+          max-width: 340px;
+          height: 295px;
+          border-radius: 18px;
+          background: radial-gradient(circle at 50% 45%, #fff9fb 0%, #fff0f5 100%);
+          border: 2px dashed ${stage === "cut" && !isSliced ? "#ff4d8d" : "rgba(230, 73, 128, 0.25)"};
+          box-shadow: inset 0 0 24px rgba(255, 182, 193, 0.25);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          touch-action: none;
+          cursor: ${stage === "cut" && !isSliced ? "crosshair" : "default"};
+          margin: 10px 0;
+          overflow: hidden;
+        }
+
+        /* কাটার প্রগ্রেস বার */
+        .slice-meter {
+          position: absolute;
+          top: 10px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 72%;
+          height: 8px;
+          background: #ffe3ec;
+          border-radius: 10px;
+          overflow: hidden;
+          border: 1px solid #faa2c1;
+          z-index: 25;
+        }
+        .slice-meter-fill {
+          height: 100%;
+          background: linear-gradient(90deg, #ff758f, #ff1e56);
+          transition: width 0.08s linear;
+        }
+
+        /* রিয়েলিস্টিক কেক কন্টেইনার */
+        .cake-assembly {
+          position: relative;
+          width: 250px;
+          height: 225px;
+          margin-top: 28px;
+        }
+
+        /* সিরামিক প্লেট */
+        .cake-plate {
+          position: absolute;
+          bottom: 10px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 248px;
+          height: 34px;
+          background: linear-gradient(180deg, #ffffff 0%, #e9ecef 70%, #ced4da 100%);
+          border-radius: 50%;
+          box-shadow: 0 10px 18px rgba(73, 36, 52, 0.18), inset 0 2px 4px #fff;
+          z-index: 1;
+        }
+        .cake-plate::after {
+          content: "";
+          position: absolute;
+          top: 5px;
+          left: 18px;
+          right: 18px;
+          bottom: 7px;
+          border-radius: 50%;
+          border: 1px solid rgba(173, 181, 189, 0.45);
+        }
+
+        /* মূল কেক বডি */
+        .cake-body {
+          position: absolute;
+          bottom: 24px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 196px;
+          height: 118px;
+          z-index: 3;
+        }
+
+        /* কেকের বেস সিলিন্ডার (চকলেট ও স্ট্রবেরি স্পঞ্জ লেয়ার) */
+        .cake-cylinder {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          border-radius: 16px 16px 26px 26px;
+          background: linear-gradient(
+            90deg,
+            #4a2511 0%,
+            #6f371b 22%,
+            #854422 50%,
+            #633016 80%,
+            #3d1d0c 100%
+          );
+          box-shadow: 0 8px 14px rgba(45, 18, 6, 0.28);
+          overflow: hidden;
+        }
+
+        /* মাঝখানের ক্রিম ও বেরি ফিলিং লেয়ার */
+        .cake-filling-1 {
+          position: absolute;
+          top: 46px;
+          left: 0;
+          width: 100%;
+          height: 11px;
+          background: linear-gradient(90deg, #f8bbd0, #fff0f5 45%, #f48fb1);
+          box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.12);
+        }
+        .cake-filling-2 {
+          position: absolute;
+          top: 80px;
+          left: 0;
+          width: 100%;
+          height: 10px;
+          background: linear-gradient(90deg, #ffccd5, #fff5f7 50%, #ff8fa3);
+        }
+
+        /* উপরের গ্লসি ফ্রস্টিং টপ */
+        .cake-top-icing {
+          position: absolute;
+          top: -14px;
+          left: -2px;
+          width: 200px;
+          height: 36px;
+          border-radius: 50%;
+          background: radial-gradient(ellipse at 40% 35%, #fff5f8 0%, #ffc2d4 65%, #ff8fab 100%);
+          box-shadow: inset 0 -3px 6px rgba(214, 51, 108, 0.25), 0 3px 6px rgba(0, 0, 0, 0.12);
+          z-index: 5;
+        }
+
+        /* গলে পড়া চকলেট/পিংক ড্রিপস */
+        .cake-drips {
+          position: absolute;
+          top: 8px;
+          left: 0;
           width: 100%;
           display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          position: relative;
+          justify-content: space-around;
+          z-index: 4;
+        }
+        .drip {
+          width: 18px;
+          background: linear-gradient(180deg, #ff8fab 0%, #fb6f92 100%);
+          border-radius: 0 0 12px 12px;
+          box-shadow: inset -2px -2px 4px rgba(164, 19, 60, 0.2);
+        }
+
+        /* স্প্রিংকলস */
+        .sprinkle {
+          position: absolute;
+          width: 7px;
+          height: 3px;
+          border-radius: 2px;
           z-index: 6;
         }
 
-        .fan-visual {
-          position: relative;
-          height: 73px;
-          width: 76px;
-          display: flex;
-          justify-content: center;
-        }
-
-        .fan-head {
+        /* কাটার দাগ (Cut Line) */
+        .cake-cut-seam {
           position: absolute;
-          top: 0;
-          width: 62px;
-          height: 62px;
-          border: 4px solid #8c4971;
-          border-radius: 50%;
-          background: #ffe4ef;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          overflow: hidden;
-          box-shadow: 0 3px 8px #dca1bd;
+          top: -12px;
+          left: 54%;
+          width: 3px;
+          background: linear-gradient(180deg, #fff, #4a1c2a);
+          transform: rotate(10deg);
+          transform-origin: top center;
+          z-index: 8;
+          box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+          transition: height 0.1s linear;
         }
 
-        .fan-blades {
+        /* আলাদা হয়ে যাওয়া কেকের স্লাইস (Cut Piece) */
+        .sliced-wedge {
           position: absolute;
-          width: 42px;
-          height: 42px;
+          bottom: 20px;
+          right: 16px;
+          width: 68px;
+          height: 112px;
+          z-index: 9;
+          animation: sliceSeparate 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          filter: drop-shadow(-6px 10px 10px rgba(60, 20, 35, 0.32));
         }
 
-        .fan-blade {
-          position: absolute;
-          top: 0;
-          left: 15px;
-          width: 12px;
-          height: 21px;
-          background: linear-gradient(180deg,#ed6ba7,#a94e91);
-          border-radius: 80% 80% 25% 25%;
-          transform-origin: center 21px;
-        }
-
-        .fan-center {
-          z-index: 2;
-          width: 13px;
-          height: 13px;
-          background: #fff0f5;
-          border: 3px solid #a94e91;
-          border-radius: 50%;
-        }
-
-        .fan-neck {
-          position: absolute;
-          top: 58px;
-          width: 9px;
-          height: 15px;
-          background: #a94e91;
-        }
-
-        .fan-base {
-          position: absolute;
-          bottom: 0;
-          width: 42px;
-          height: 8px;
-          background: #a94e91;
-          border-radius: 50%;
-        }
-
-        .fan-button {
-          margin-top: 5px;
-          padding: 9px 22px;
-          color: white;
-          background: #f451a0;
-          border: 2px solid #42142e;
-          border-radius: 8px;
-          box-shadow: 3px 4px 0 #42142e;
-          font-size: 11px;
-          font-weight: bold;
-          letter-spacing: 1px;
-        }
-
-        .fan-button:disabled {
-          opacity: .8;
-        }
-
-        .fan-button span {
-          margin-right: 8px;
-          font-size: 15px;
-        }
-
-        .fan-instruction {
-          color: #725263;
-          font-size: 10px;
-          margin-top: 7px;
-          text-align: center;
-        }
-
-        /* WIND */
-
-        .wind-effect {
-          position: absolute;
-          z-index: 7;
-          top: 24%;
-          left: 0;
-          width: 100%;
-          height: 130px;
-          overflow: hidden;
-          pointer-events: none;
-        }
-
-        .wind-line {
-          position: absolute;
-          left: 0;
-          width: 55px;
-          height: 3px;
-          border-radius: 50%;
-          background: #a9d9f5;
-          box-shadow: 0 0 8px #8acff6;
-        }
-
-        /* CAKE DISPLAY */
-
-        .cake-display {
-          width: 100%;
-          height: 240px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          position: relative;
-          z-index: 4;
-          animation: cakeFloat 3s ease-in-out infinite;
-        }
-
-        @keyframes cakeFloat {
-          0%, 100% {
-            transform: translateY(0);
+        @keyframes sliceSeparate {
+          0% {
+            transform: translate(0, 0) rotate(0deg);
+            opacity: 0.4;
           }
-
-          50% {
-            transform: translateY(-6px);
+          100% {
+            transform: translate(26px, 16px) rotate(8deg);
+            opacity: 1;
           }
         }
 
-        .cake-artwork {
-          width: 260px;
-          height: 205px;
-          position: relative;
-          flex-shrink: 0;
-          filter: drop-shadow(0 10px 7px rgba(105,45,75,.18));
+        /* মোমবাতি ও আগুন */
+        .candles-layer {
+          position: absolute;
+          top: -42px;
+          left: 0;
+          width: 100%;
+          height: 60px;
+          z-index: 15;
         }
 
-        /* CANDLES */
-
-        .candles {
+        .candle-unit {
           position: absolute;
-          top: -47px;
-          left: 50%;
           transform: translateX(-50%);
-          width: 160px;
-          display: flex;
-          justify-content: space-between;
-          z-index: 5;
-        }
-
-        .candle {
-          position: relative;
-          height: 75px;
-          width: 14px;
           display: flex;
           flex-direction: column;
           align-items: center;
+          cursor: pointer;
         }
 
-        .candle:nth-child(1),
-        .candle:nth-child(5) {
-          transform: translateY(13px);
-        }
-
-        .candle:nth-child(2),
-        .candle:nth-child(4) {
-          transform: translateY(5px);
-        }
-
-        .candle-stick {
-          width: 10px;
-          height: 51px;
-          border-radius: 3px;
-          border: 1px solid rgba(150,70,100,.3);
-          box-shadow: 1px 2px 3px rgba(0,0,0,.1);
-        }
-
-        .candle-flame-wrap {
-          height: 23px;
+        /* ফুঁ দেওয়ার জন্য বড় টাচ এরিয়া */
+        .flame-hitarea {
+          width: 34px;
+          height: 40px;
           display: flex;
-          justify-content: center;
           align-items: flex-end;
+          justify-content: center;
+          margin-bottom: -2px;
+          position: relative;
         }
 
-        .flame {
+        /* রিয়েলিস্টিক কাঁপতে থাকা আগুন */
+        .realistic-flame {
           width: 14px;
-          height: 21px;
+          height: 24px;
           background: radial-gradient(
-            ellipse at 50% 70%,
-            #fff9a5 0%,
-            #ffbd38 40%,
-            #ff7536 75%,
-            transparent 100%
+            ellipse at 50% 75%,
+            #ffffff 0%,
+            #fff3b0 35%,
+            #ff9f1c 72%,
+            rgba(255, 84, 0, 0) 100%
           );
           border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
-          filter: drop-shadow(0 0 7px #ffb52e);
-          transform-origin: center bottom;
+          box-shadow:
+            0 0 12px #ffbe0b,
+            0 0 24px rgba(255, 159, 28, 0.85),
+            0 -6px 18px rgba(255, 84, 0, 0.5);
+          transform-origin: bottom center;
+          animation: flameFlicker 0.16s infinite alternate ease-in-out;
         }
 
-        /* CAKE TOP */
-
-        .cake-top {
+        .realistic-flame::after {
+          content: "";
           position: absolute;
-          top: 22px;
+          bottom: 2px;
           left: 50%;
           transform: translateX(-50%);
-          width: 224px;
-          height: 65px;
-          border: 3px solid #a55d83;
+          width: 6px;
+          height: 10px;
+          background: #4ea8de;
           border-radius: 50%;
-          background: radial-gradient(
-            ellipse at 40% 30%,
-            #fff1fa,
-            #eaa4d1 60%,
-            #c879b0
-          );
-          z-index: 4;
-          overflow: hidden;
+          opacity: 0.75;
         }
 
-        .cake-top-shine {
-          position: absolute;
-          left: 12%;
-          top: 12%;
-          width: 70%;
-          height: 22%;
-          border-radius: 50%;
-          background: rgba(255,255,255,.4);
-          filter: blur(4px);
+        @keyframes flameFlicker {
+          0% {
+            transform: scale(0.96, 1.03) rotate(-2.5deg);
+          }
+          50% {
+            transform: scale(1.03, 0.97) rotate(2deg);
+          }
+          100% {
+            transform: scale(0.98, 1.05) rotate(-1.5deg);
+          }
         }
 
-        .cake-berry {
-          position: absolute;
-          width: 13px;
-          height: 13px;
-          background: radial-gradient(
-            circle at 35% 30%,
-            #ffedf4,
-            #ff7fae 65%,
-            #c83d79
-          );
-          border-radius: 50%;
-          border: 1px solid #ce6694;
-          box-shadow: 0 2px 2px rgba(90,30,60,.2);
-        }
-
-        .cake-decoration {
-          position: absolute;
-          font-size: 16px;
-          color: #fff9dc;
-          text-shadow: 0 1px 3px #c66c9b;
-        }
-
-        /* FROSTING */
-
-        .cake-frosting {
-          position: absolute;
-          z-index: 3;
-          top: 49px;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 222px;
-          height: 44px;
-          background: linear-gradient(180deg,#f9c0e0,#e78abd);
-          border: 2px solid #ad6486;
-          border-radius: 0 0 12px 12px;
-        }
-
-        .drip {
-          position: absolute;
-          top: 20px;
-          width: 25px;
-          height: 22px;
-          background: #f3afd4;
-          border: 2px solid #ad6486;
-          border-top: 0;
-          border-radius: 0 0 50% 50%;
-        }
-
-        .drip-1 { left: 9%; height: 31px; }
-        .drip-2 { left: 29%; height: 23px; }
-        .drip-3 { left: 49%; height: 32px; }
-        .drip-4 { left: 69%; height: 24px; }
-        .drip-5 { left: 88%; height: 30px; }
-
-        /* CAKE BODY */
-
-        .cake-body {
-          position: absolute;
-          top: 79px;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 220px;
-          height: 93px;
-          background: linear-gradient(
-            90deg,
-            #c75e96,
-            #f7b1d4 20%,
-            #d76b9f 50%,
-            #f9b4d6 80%,
-            #ba528b
-          );
-          border: 3px solid #995071;
-          border-radius: 4px 4px 18px 18px;
-          overflow: hidden;
-          box-shadow: inset 0 -10px 12px rgba(110,30,70,.12);
-        }
-
-        .cake-layer-line {
-          position: absolute;
-          top: 31px;
-          width: 100%;
-          height: 8px;
-          background: #fff1f8;
-          box-shadow: 0 2px 4px rgba(130,40,80,.1);
-        }
-
-        .cake-layer-line.second {
-          top: 60px;
-          height: 6px;
-          background: #ffe4f1;
-        }
-
-        .cake-cream-line {
-          position: absolute;
-          top: 44px;
-          width: 100%;
-          height: 8px;
-          background: #f8c6df;
-        }
-
-        .cake-sprinkles span {
-          position: absolute;
-          width: 5px;
-          height: 9px;
-          border-radius: 3px;
-          background: #fff0a5;
-        }
-
-        /* BOTTOM */
-
-        .cake-bottom {
-          position: absolute;
-          top: 164px;
-          left: 50%;
-          transform: translateX(-50%);
-          width: 228px;
-          height: 17px;
-          border-radius: 50%;
-          background: linear-gradient(180deg,#f3c1df,#d67cae);
-          border: 2px solid #a65d85;
-          z-index: 2;
-        }
-
-        .cake-bottom-cream {
-          position: absolute;
-          top: 3px;
-          left: 10px;
-          width: 90%;
-          height: 5px;
-          background: #fff5fa;
-          border-radius: 50%;
-        }
-
-        .cake-plate {
+        /* মোমবাতি নিভলে ধোঁয়া ওঠার অ্যানিমেশন */
+        .smoke-container {
           position: absolute;
           bottom: 4px;
           left: 50%;
           transform: translateX(-50%);
-          width: 250px;
-          height: 16px;
-          border-radius: 50%;
-          background: linear-gradient(180deg,#fff,#e7d6e2);
-          border: 2px solid #ad829c;
-          box-shadow: 0 5px 5px rgba(80,30,60,.15);
-        }
-
-        .cake-plate div {
-          position: absolute;
-          top: 3px;
-          left: 10%;
-          width: 80%;
-          height: 3px;
-          background: #fff;
-          border-radius: 50%;
-        }
-
-        .cake-bottom-text {
-          color: #8a526c;
-          font-size: 11px;
-          font-style: italic;
-          text-align: center;
-          margin-top: 4px;
-        }
-
-        /* =========================
-           CAKE CUTTING
-        ========================== */
-
-        .cutting-stage {
-          justify-content: flex-start;
-          padding-top: 45px;
-        }
-
-        .cutting-stage .cake-title {
-          margin-bottom: 9px;
-        }
-
-        .cut-instruction {
-          color: #675361;
-          font-size: clamp(10px, 2.7vw, 14px);
-          text-align: center;
-          margin-bottom: 15px;
-        }
-
-        .cutting-canvas {
-          width: min(100%, 350px);
-          height: 290px;
-          position: relative;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          overflow: hidden;
-          touch-action: none;
-          user-select: none;
-          -webkit-user-select: none;
-          cursor: crosshair;
-        }
-
-        .single-cake {
-          position: absolute;
-          width: 260px;
-          height: 205px;
-          left: 50%;
-          top: 50%;
-          transform: translate(-50%, -50%);
-        }
-
-        /* SPLIT PIECES */
-
-        .cake-split {
-          position: absolute;
-          inset: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .cake-piece {
-          position: absolute;
-          width: 260px;
-          height: 205px;
-          top: 50%;
-          left: 50%;
-          margin-left: -130px;
-          margin-top: -102px;
-          transform-origin: center center;
-          will-change: transform;
-        }
-
-        .cake-piece-left {
-          clip-path: polygon(
-            0 0,
-            50% 0,
-            50% 100%,
-            0 100%
-          );
-        }
-
-        .cake-piece-right {
-          clip-path: polygon(
-            50% 0,
-            100% 0,
-            100% 100%,
-            50% 100%
-          );
-        }
-
-        /* SLICE TRAIL */
-
-        .slice-svg {
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
           pointer-events: none;
-          filter: drop-shadow(0 0 4px #ff7db3);
         }
 
-        /* PROGRESS */
-
-        .cut-progress-section {
-          width: min(85%, 300px);
-          margin-top: 9px;
+        .smoke-puff {
+          position: absolute;
+          bottom: 0;
+          left: -4px;
+          width: 9px;
+          height: 9px;
+          background: radial-gradient(circle, rgba(160, 160, 170, 0.75) 0%, rgba(200, 200, 210, 0) 75%);
+          border-radius: 50%;
+          animation: smokeRise 2.2s ease-out forwards;
+        }
+        .smoke-puff.delay-1 {
+          animation-delay: 0.22s;
+          width: 12px;
+          height: 12px;
+        }
+        .smoke-puff.delay-2 {
+          animation-delay: 0.45s;
+          width: 14px;
+          height: 14px;
         }
 
-        .cut-progress-track {
+        @keyframes smokeRise {
+          0% {
+            transform: translate(0, 0) scale(0.6);
+            opacity: 0.85;
+          }
+          40% {
+            transform: translate(-6px, -24px) scale(1.3);
+            opacity: 0.55;
+          }
+          75% {
+            transform: translate(7px, -48px) scale(1.8);
+            opacity: 0.25;
+          }
+          100% {
+            transform: translate(-3px, -72px) scale(2.3);
+            opacity: 0;
+          }
+        }
+
+        /* মোমবাতির সলতে ও বডি */
+        .candle-wick {
+          width: 2px;
           height: 6px;
-          width: 100%;
-          background: #f1d3e0;
-          border-radius: 20px;
-          overflow: hidden;
-          border: 1px solid #e2aac4;
+          background: #2b2d42;
+          border-radius: 2px;
         }
-
-        .cut-progress-fill {
-          height: 100%;
-          background: linear-gradient(
-            90deg,
-            #ec68a5,
-            #ffb4d4
+        .candle-stick {
+          width: 10px;
+          height: 36px;
+          border-radius: 4px;
+          background: repeating-linear-gradient(
+            -45deg,
+            var(--c-color),
+            var(--c-color) 4px,
+            #ffffff 4px,
+            #ffffff 8px
           );
-          border-radius: 20px;
+          box-shadow: inset -2px 0 3px rgba(0, 0, 0, 0.18), 0 2px 4px rgba(0, 0, 0, 0.15);
         }
 
-        .cut-progress-text {
-          color: #bc6690;
-          font-size: 10px;
+        /* কনফেটি অ্যানিমেশন */
+        .confetti-piece {
+          position: absolute;
+          top: -12px;
+          border-radius: 2px;
+          z-index: 30;
+          animation: confettiFall linear forwards;
+        }
+
+        @keyframes confettiFall {
+          0% {
+            transform: translateY(0) rotate(0deg);
+            opacity: 1;
+          }
+          100% {
+            transform: translateY(310px) rotate(540deg);
+            opacity: 0;
+          }
+        }
+
+        @keyframes popIn {
+          0% {
+            transform: scale(0.85);
+            opacity: 0;
+          }
+          100% {
+            transform: scale(1);
+            opacity: 1;
+          }
+        }
+
+        .bottom-note {
+          font-size: 0.85rem;
+          color: #7a5c68;
           text-align: center;
-          letter-spacing: 2px;
+          margin-top: 6px;
+        }
+
+        .next-btn {
           margin-top: 8px;
+          background: linear-gradient(135deg, #ff4d8d, #e63973);
+          color: #fff;
+          border: none;
+          padding: 9px 22px;
+          border-radius: 999px;
+          font-weight: 700;
+          font-size: 0.9rem;
+          cursor: pointer;
+          box-shadow: 0 4px 12px rgba(230, 57, 115, 0.35);
+          animation: popIn 0.4s ease;
         }
-
-        /* NEXT */
-
-        .next-cake-button {
-          margin-top: 15px;
-          padding: 12px 34px;
-          background: #f451a0;
-          color: white;
-          border: 3px solid #42142e;
-          border-radius: 9px;
-          box-shadow: 4px 5px 0 #42142e;
-          font-size: 15px;
-          font-weight: bold;
-          letter-spacing: 2px;
-        }
-
-        .next-cake-button span {
-          margin-left: 8px;
-        }
-
-        /* MOBILE */
-
-        @media (max-height: 650px) {
-          .cake-window {
-            height: 84dvh;
-            min-height: 420px;
-          }
-
-          .cutting-stage {
-            padding-top: 20px;
-          }
-
-          .cutting-canvas {
-            height: 230px;
-          }
-
-          .cake-display {
-            height: 205px;
-          }
-        }
-
-        @media (max-width: 380px) {
-          .cake-artwork {
-            transform: scale(.85);
-          }
-
-          .single-cake .cake-artwork,
-          .cake-piece .cake-artwork {
-            transform-origin: center;
-          }
-
-          .cake-header {
-            height: 52px;
-            min-height: 52px;
-          }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .cake-heart,
-          .cake-display {
-            animation: none;
-          }
-        }
-
       `}</style>
 
-    </motion.main>
+      {/* কনফেটি (কেক কাটা সম্পন্ন হলে) */}
+      {confetti.map((item) => (
+        <span
+          key={item.id}
+          className="confetti-piece"
+          style={{
+            left: `${item.left}%`,
+            width: `${item.size}px`,
+            height: `${item.size * 0.6}px`,
+            backgroundColor: item.color,
+            animationDelay: `${item.delay}s`,
+            animationDuration: `${item.duration}s`,
+          }}
+        />
+      ))}
+
+      {/* উপরের ডাইনামিক লেখা */}
+      <div className="wish-header">
+        {stage === "wish" ? (
+          <div key="wish-text">
+            <h2 className="wish-title">Make a Wish! ✨</h2>
+            <p className="wish-subtitle">
+              Tap the flame on each candle to blow it out.
+            </p>
+          </div>
+        ) : (
+          <div key="cut-text">
+            <h2 className="wish-title">
+              {isSliced ? "Yay! Happy Birthday! 🎉" : "Swipe to Cut the Cake! 🔪"}
+            </h2>
+            <p className="wish-subtitle">
+              {isSliced
+                ? "Your wish is on its way to coming true!"
+                : "Drag your finger/cursor inside box to slice..."}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* কেকের ইন্টারঅ্যাক্টিভ বক্স */}
+      <div
+        ref={cakeBoxRef}
+        className="cake-stage-box"
+        onMouseDown={handlePointerDown}
+        onMouseMove={handlePointerMove}
+        onMouseUp={handlePointerUp}
+        onMouseLeave={handlePointerUp}
+        onTouchStart={handlePointerDown}
+        onTouchMove={handlePointerMove}
+        onTouchEnd={handlePointerUp}
+      >
+        {/* কেক কাটার প্রগ্রেস বার */}
+        {stage === "cut" && !isSliced && (
+          <div className="slice-meter">
+            <div
+              className="slice-meter-fill"
+              style={{ width: `${sliceProgress}%` }}
+            />
+          </div>
+        )}
+
+        {/* রিয়েলিস্টিক কেক */}
+        <div className="cake-assembly">
+          <div className="cake-plate" />
+
+          <div className="cake-body">
+            {/* মোমবাতিগুলো */}
+            <div className="candles-layer">
+              {candles.map((candle) => (
+                <div
+                  key={candle.id}
+                  className="candle-unit"
+                  style={{
+                    left: candle.left,
+                    top: candle.top,
+                    "--c-color": candle.color,
+                  }}
+                  onClick={() => handleBlowCandle(candle.id)}
+                >
+                  <div className="flame-hitarea">
+                    {candle.lit && <div className="realistic-flame" />}
+                    {candle.smoking && (
+                      <div className="smoke-container">
+                        <span className="smoke-puff" />
+                        <span className="smoke-puff delay-1" />
+                        <span className="smoke-puff delay-2" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="candle-wick" />
+                  <div className="candle-stick" />
+                </div>
+              ))}
+            </div>
+
+            {/* উপরের ক্রিম টপ ও স্প্রিংকলস */}
+            <div className="cake-top-icing">
+              <span className="sprinkle" style={{ top: 10, left: 36, background: "#ffbe0b", transform: "rotate(25deg)" }} />
+              <span className="sprinkle" style={{ top: 18, left: 68, background: "#3a86ff", transform: "rotate(-18deg)" }} />
+              <span className="sprinkle" style={{ top: 8, left: 105, background: "#ff006e", transform: "rotate(40deg)" }} />
+              <span className="sprinkle" style={{ top: 20, left: 138, background: "#06d6a0", transform: "rotate(-32deg)" }} />
+              <span className="sprinkle" style={{ top: 11, left: 162, background: "#8338ec", transform: "rotate(15deg)" }} />
+            </div>
+
+            {/* গলে পড়া ফ্রস্টিং ড্রিপস */}
+            <div className="cake-drips">
+              <div className="drip" style={{ height: 22 }} />
+              <div className="drip" style={{ height: 34 }} />
+              <div className="drip" style={{ height: 20 }} />
+              <div className="drip" style={{ height: 38 }} />
+              <div className="drip" style={{ height: 25 }} />
+              <div className="drip" style={{ height: 32 }} />
+              <div className="drip" style={{ height: 19 }} />
+            </div>
+
+            {/* মূল কেকের বডি ও লেয়ার */}
+            <div
+              className="cake-cylinder"
+              style={
+                isSliced
+                  ? {
+                      clipPath:
+                        "polygon(0 0, 56% 0, 62% 100%, 0% 100%)",
+                    }
+                  : undefined
+              }
+            >
+              <div className="cake-filling-1" />
+              <div className="cake-filling-2" />
+            </div>
+
+            {/* কাটার সময় যতটুকু কাটছে তার দৃশ্যমান দাগ */}
+            {stage === "cut" && sliceProgress > 0 && !isSliced && (
+              <div
+                className="cake-cut-seam"
+                style={{ height: `${Math.min(130, (sliceProgress / 100) * 130)}px` }}
+              />
+            )}
+          </div>
+
+          {/* কেটে আলাদা হয়ে যাওয়া কেকের স্লাইস (ভেতরের লেয়ারসহ) */}
+          {isSliced && (
+            <div className="sliced-wedge">
+              <svg viewBox="0 0 80 120" width="100%" height="100%">
+                {/* স্লাইসের উপরের ক্রিম */}
+                <polygon points="8,18 68,6 76,24 14,34" fill="#ffb3c6" />
+                {/* স্লাইসের ভেতরের চকলেট স্পঞ্জ ও ক্রিম লেয়ার */}
+                <polygon points="14,34 76,24 76,104 14,114" fill="#6f371b" />
+                {/* ক্রিম লেয়ার ১ */}
+                <polygon points="14,56 76,46 76,55 14,65" fill="#fff0f5" />
+                {/* ক্রিম লেয়ার ২ */}
+                <polygon points="14,82 76,72 76,81 14,91" fill="#ffccd5" />
+                {/* সামনের ডার্ক চকলেট কভার */}
+                <polygon points="4,22 14,34 14,114 4,100" fill="#4a2511" />
+              </svg>
+            </div>
+          )}
+        </div>
+
+        {/* সোয়াইপ করার সময় ছুরি/স্লাইসের আলোর রেখা */}
+        {dragPoints.length > 1 && (
+          <svg
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              pointerEvents: "none",
+              zIndex: 28,
+            }}
+          >
+            <polyline
+              fill="none"
+              stroke="#ff1e56"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              points={dragPoints.map((p) => `${p.x},${p.y}`).join(" ")}
+              style={{ filter: "drop-shadow(0 0 6px #ff8fab)" }}
+            />
+          </svg>
+        )}
+      </div>
+
+      {/* নিচের অংশ */}
+      {isSliced && (onComplete || onNext) ? (
+        <button
+          className="next-btn"
+          onClick={() => (onComplete ? onComplete() : onNext())}
+        >
+          Continue Surprise 💖
+        </button>
+      ) : (
+        <p className="bottom-note">
+          {stage === "wish"
+            ? `Candles lit: ${candles.filter((c) => c.lit).length} / ${candles.length}`
+            : isSliced
+            ? "Make a wish and let the magic begin! 💗"
+            : `Slicing progress: ${Math.round(sliceProgress)}%`}
+        </p>
+      )}
+    </div>
   );
 }
