@@ -482,7 +482,7 @@ function BirthdayWelcome({ onStart }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3 }}
       >
-        My girl was born 24
+        A cute girl was born 24
         <br />
         years ago today!
       </motion.h1>
