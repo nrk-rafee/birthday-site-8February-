@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -10,15 +9,19 @@ import PhotoGallery from "./components/PhotoGallery";
 import Letter from "./components/Letter";
 
 // ==========================================
-// INTRO SCREEN
+// 1. INTRO - SEAL.EXE
 // ==========================================
 
-function IntroScreen({
-  isOpening,
-  holding,
-  startHold,
-  endHold,
-}) {
+function IntroScreen({ isOpening, holding, startHold, endHold }) {
+  const hearts = [
+    { left: "5%", top: "12%", size: 40 },
+    { left: "86%", top: "15%", size: 23 },
+    { left: "12%", top: "72%", size: 20 },
+    { left: "88%", top: "78%", size: 42 },
+    { left: "72%", top: "32%", size: 18 },
+    { left: "25%", top: "85%", size: 17 },
+  ];
+
   return (
     <main
       className="fixed inset-0 flex items-center justify-center overflow-hidden"
@@ -27,16 +30,7 @@ function IntroScreen({
           "radial-gradient(ellipse at 35% 35%, #fff0f5 0%, #fce2e9 48%, #f8d7c9 100%)",
       }}
     >
-      {/* Floating Hearts */}
-
-      {[
-        { left: "5%", top: "12%", size: 40 },
-        { left: "86%", top: "15%", size: 23 },
-        { left: "12%", top: "72%", size: 20 },
-        { left: "88%", top: "78%", size: 42 },
-        { left: "72%", top: "32%", size: 18 },
-        { left: "25%", top: "85%", size: 17 },
-      ].map((heart, i) => (
+      {hearts.map((heart, i) => (
         <motion.div
           key={i}
           className="absolute pointer-events-none text-pink-300/60"
@@ -59,8 +53,6 @@ function IntroScreen({
         </motion.div>
       ))}
 
-      {/* Main Window */}
-
       <motion.div
         className="relative z-10 w-[88%] max-w-[620px]"
         style={{
@@ -73,13 +65,8 @@ function IntroScreen({
           scale: isOpening ? 0.94 : 1,
           y: isOpening ? -20 : 0,
         }}
-        transition={{
-          duration: 0.8,
-          delay: 0.65,
-        }}
+        transition={{ duration: 0.8, delay: 0.65 }}
       >
-        {/* Window Frame */}
-
         <div
           className="absolute inset-0 overflow-hidden rounded-lg"
           style={{
@@ -89,7 +76,7 @@ function IntroScreen({
               "8px 10px 0 rgba(65,20,46,.8), 0 25px 65px rgba(104,25,65,.25)",
           }}
         >
-          {/* Top Bar */}
+          {/* Window Header */}
 
           <div
             className="absolute top-0 left-0 right-0 h-[54px] z-30 flex items-center justify-between px-5"
@@ -113,7 +100,7 @@ function IntroScreen({
             </span>
           </div>
 
-          {/* Curtain Area */}
+          {/* Curtains */}
 
           <div
             className="absolute left-0 right-0 bottom-0 overflow-hidden"
@@ -122,22 +109,14 @@ function IntroScreen({
               background: "#330b24",
             }}
           >
-            {/* Left Curtain */}
+            {/* Left curtain */}
 
             <motion.div
               className="absolute left-0 top-0 bottom-0 z-20"
               style={{
                 width: "50%",
-                background: `
-                  repeating-linear-gradient(
-                    90deg,
-                    #9e3968 0px,
-                    #c65e8d 12px,
-                    #e58bb1 25px,
-                    #a83d70 40px,
-                    #74284e 52px
-                  )
-                `,
+                background:
+                  "repeating-linear-gradient(90deg,#9e3968 0px,#c65e8d 12px,#e58bb1 25px,#a83d70 40px,#74284e 52px)",
                 boxShadow: "inset -12px 0 25px rgba(45,5,28,.35)",
                 borderRight: "2px solid #d9a13b",
                 transformOrigin: "left center",
@@ -156,28 +135,19 @@ function IntroScreen({
                 style={{
                   borderBottom: "5px solid #e4b33d",
                   borderRadius: "0 0 70% 0",
-                  background:
-                    "linear-gradient(180deg,#6e2449,#ad4a77)",
+                  background: "linear-gradient(180deg,#6e2449,#ad4a77)",
                 }}
               />
             </motion.div>
 
-            {/* Right Curtain */}
+            {/* Right curtain */}
 
             <motion.div
               className="absolute right-0 top-0 bottom-0 z-20"
               style={{
                 width: "50%",
-                background: `
-                  repeating-linear-gradient(
-                    90deg,
-                    #74284e 0px,
-                    #a83d70 12px,
-                    #e58bb1 28px,
-                    #c65e8d 42px,
-                    #9e3968 52px
-                  )
-                `,
+                background:
+                  "repeating-linear-gradient(90deg,#74284e 0px,#a83d70 12px,#e58bb1 28px,#c65e8d 42px,#9e3968 52px)",
                 boxShadow: "inset 12px 0 25px rgba(45,5,28,.35)",
                 borderLeft: "2px solid #d9a13b",
                 transformOrigin: "right center",
@@ -196,19 +166,16 @@ function IntroScreen({
                 style={{
                   borderBottom: "5px solid #e4b33d",
                   borderRadius: "0 0 0 70%",
-                  background:
-                    "linear-gradient(180deg,#6e2449,#ad4a77)",
+                  background: "linear-gradient(180deg,#6e2449,#ad4a77)",
                 }}
               />
             </motion.div>
 
-            {/* Golden Center Ribbon */}
+            {/* Golden Ribbon */}
 
             <motion.div
               className="absolute top-[15%] bottom-0 left-1/2 -translate-x-1/2 z-[21]"
-              animate={{
-                opacity: isOpening ? 0 : 1,
-              }}
+              animate={{ opacity: isOpening ? 0 : 1 }}
               transition={{ duration: 0.4 }}
               style={{
                 width: "11px",
@@ -237,7 +204,7 @@ function IntroScreen({
               <div className="mx-auto w-[5px] h-9 bg-yellow-500" />
             </motion.div>
 
-            {/* HOLD ME Button */}
+            {/* HOLD ME */}
 
             <div className="absolute inset-0 z-[40] flex flex-col items-center justify-center">
               <motion.button
@@ -264,8 +231,6 @@ function IntroScreen({
                   WebkitUserSelect: "none",
                 }}
               >
-                {/* Loading Ring */}
-
                 <svg
                   className="absolute inset-[-9px] w-[150px] h-[150px] -rotate-90 pointer-events-none"
                   viewBox="0 0 150 150"
@@ -300,13 +265,10 @@ function IntroScreen({
                 </svg>
 
                 <span className="text-3xl mb-1">♥</span>
-
                 <span className="text-white text-[11px] tracking-[.3em] font-bold">
                   HOLD ME
                 </span>
               </motion.button>
-
-              {/* Instruction */}
 
               <motion.div
                 className="mt-12 px-5 py-3 text-center"
@@ -333,26 +295,291 @@ function IntroScreen({
           </div>
         </div>
       </motion.div>
-
-      {/* Opening Countdown */}
-
-      <AnimatePresence>
-        {isOpening && (
-          <motion.div
-            className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ delay: 0.5, duration: 0.5 }}
-          />
-        )}
-      </AnimatePresence>
     </main>
   );
 }
 
 // ==========================================
-// MAIN BIRTHDAY WEBSITE
+// 2. COUNTDOWN
+// ==========================================
+
+function CountdownScreen({ count }) {
+  return (
+    <motion.main
+      className="fixed inset-0 z-40 flex items-center justify-center"
+      style={{
+        background: "radial-gradient(circle,#4c1742,#17051e 75%)",
+      }}
+      initial={{ opacity: 0, scale: 1.15 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.7 }}
+    >
+      <motion.div
+        key={count}
+        initial={{ scale: 2, opacity: 0, rotate: -15 }}
+        animate={{ scale: 1, opacity: 1, rotate: 0 }}
+        exit={{ scale: 0.3, opacity: 0 }}
+        transition={{ duration: 0.65 }}
+        className="font-bold text-white"
+        style={{
+          fontSize: "clamp(120px, 35vw, 230px)",
+          textShadow: "0 0 25px #ff8fc8, 0 0 70px #e94ca6",
+        }}
+      >
+        {count}
+      </motion.div>
+    </motion.main>
+  );
+}
+
+// ==========================================
+// 3. LOADING - CUTE KITTEN AIRPLANE
+// ==========================================
+
+function LoadingScreen() {
+  return (
+    <main
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
+      style={{
+        background: "linear-gradient(135deg,#fff0f5,#f9dce8,#f5d8ed)",
+      }}
+    >
+      {/* Floating hearts */}
+
+      {Array.from({ length: 8 }).map((_, i) => (
+        <motion.div
+          key={i}
+          className="absolute text-pink-300/60 text-2xl pointer-events-none"
+          style={{
+            left: `${8 + i * 12}%`,
+            top: `${15 + (i % 4) * 19}%`,
+          }}
+          animate={{
+            y: [0, -18, 0],
+            opacity: [0.3, 0.8, 0.3],
+          }}
+          transition={{
+            duration: 2 + i * 0.3,
+            repeat: Infinity,
+          }}
+        >
+          {i % 2 === 0 ? "♡" : "♥"}
+        </motion.div>
+      ))}
+
+      {/* Airplane flying across */}
+
+      <div className="relative w-full h-36 overflow-hidden">
+        <motion.div
+          className="absolute top-5 text-6xl whitespace-nowrap"
+          initial={{ x: "-35vw" }}
+          animate={{ x: "110vw" }}
+          transition={{
+            duration: 1.8,
+            ease: "easeInOut",
+          }}
+        >
+          🐱✈️
+        </motion.div>
+      </div>
+
+      <motion.h2
+        className="mt-2 text-center text-2xl sm:text-3xl font-bold px-5"
+        style={{
+          color: "#d66c9c",
+          textShadow: "0 3px 5px rgba(255,255,255,.8)",
+        }}
+        initial={{ opacity: 0, y: 15 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.35 }}
+      >
+        Loading your birthday
+        <br />
+        surprise...
+      </motion.h2>
+
+      {/* Loading dots */}
+
+      <div className="flex items-center gap-3 mt-8">
+        {[0, 1, 2].map((i) => (
+          <motion.div
+            key={i}
+            className="w-4 h-4 rounded-full bg-pink-400"
+            animate={{
+              scale: [0.75, 1.3, 0.75],
+              opacity: [0.4, 1, 0.4],
+            }}
+            transition={{
+              duration: 0.8,
+              repeat: Infinity,
+              delay: i * 0.18,
+            }}
+          />
+        ))}
+      </div>
+
+      <motion.p
+        className="mt-8 text-sm text-pink-500/70"
+        animate={{ opacity: [0.4, 1, 0.4] }}
+        transition={{ duration: 1.2, repeat: Infinity }}
+      >
+        ✨ Preparing something special for you ✨
+      </motion.p>
+    </main>
+  );
+}
+
+// ==========================================
+// 4. BIRTHDAY WELCOME
+// ==========================================
+
+function BirthdayWelcome({ onStart }) {
+  return (
+    <main
+      className="fixed inset-0 flex items-center justify-center overflow-hidden p-4"
+      style={{
+        background:
+          "radial-gradient(ellipse at 35% 35%,#fff0f5 0%,#fce2e9 48%,#f8d7c9 100%)",
+      }}
+    >
+      {/* Background hearts */}
+
+      {[
+        ["5%", "12%", "40px"],
+        ["86%", "15%", "23px"],
+        ["12%", "72%", "20px"],
+        ["88%", "78%", "42px"],
+        ["72%", "32%", "18px"],
+      ].map(([left, top, size], i) => (
+        <motion.div
+          key={i}
+          className="absolute text-pink-300/60 pointer-events-none"
+          style={{ left, top, fontSize: size }}
+          animate={{ y: [0, -15, 0], opacity: [0.3, 0.8, 0.3] }}
+          transition={{
+            duration: 3 + i * 0.4,
+            repeat: Infinity,
+          }}
+        >
+          {i % 2 === 0 ? "♡" : "♥"}
+        </motion.div>
+      ))}
+
+      {/* Birthday Window */}
+
+      <motion.div
+        className="relative z-10 w-full max-w-[560px] rounded-lg overflow-hidden"
+        style={{
+          background: "#fffaf5",
+          border: "4px solid #42142e",
+          boxShadow: "9px 10px 0 #42142e,0 25px 60px rgba(100,20,60,.2)",
+        }}
+        initial={{ opacity: 0, scale: 0.8, y: 30 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.8, type: "spring" }}
+      >
+        {/* Window header */}
+
+        <div
+          className="h-[54px] flex items-center justify-between px-5"
+          style={{
+            background: "#f65aa6",
+            borderBottom: "4px solid #42142e",
+          }}
+        >
+          <div className="flex gap-2">
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="w-[18px] h-[18px] border-2 border-[#42142e]"
+                style={{ background: "#ffd8e8" }}
+              />
+            ))}
+          </div>
+
+          <span className="text-[#40142c] text-sm font-bold tracking-[.15em]">
+            PARTY.EXE
+          </span>
+        </div>
+
+        {/* Birthday Content */}
+
+        <div className="min-h-[460px] flex flex-col items-center justify-center text-center px-5 py-8">
+          <motion.div
+            className="text-7xl mb-7"
+            animate={{
+              y: [0, -10, 0],
+              rotate: [0, 5, -5, 0],
+            }}
+            transition={{
+              duration: 2.5,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+          >
+            🐱🎂
+          </motion.div>
+
+          <motion.h1
+            className="text-3xl sm:text-4xl font-bold leading-tight mb-5"
+            style={{
+              color: "#e75a9b",
+              textShadow: "2px 3px 0 rgba(160,80,110,.15)",
+            }}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            My girl was born 24
+            <br />
+            years ago today!
+          </motion.h1>
+
+          <motion.p
+            className="text-base sm:text-lg text-[#493443] mb-9"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.6 }}
+          >
+            ✨ Yes, it's YOU! A little surprise awaits... ✨
+          </motion.p>
+
+          <motion.button
+            type="button"
+            onClick={onStart}
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.95 }}
+            className="px-7 py-4 rounded-lg text-white font-bold tracking-wider text-sm sm:text-base"
+            style={{
+              background: "#f451a0",
+              border: "3px solid #42142e",
+              boxShadow: "4px 5px 0 #42142e",
+            }}
+          >
+            🎁 START THE SURPRISE
+          </motion.button>
+        </div>
+
+        {/* Window corners */}
+
+        {[
+          "top-16 left-3",
+          "top-16 right-3",
+          "bottom-3 left-3",
+          "bottom-3 right-3",
+        ].map((position, i) => (
+          <div
+            key={i}
+            className={`absolute ${position} w-3 h-3 rounded-full border border-gray-500 bg-gray-200`}
+          />
+        ))}
+      </motion.div>
+    </main>
+  );
+}
+
+// ==========================================
+// 5. MAIN BIRTHDAY WEBSITE
 // ==========================================
 
 export default function BirthdayApp() {
@@ -360,13 +587,12 @@ export default function BirthdayApp() {
   const [holding, setHolding] = useState(false);
   const [isOpening, setIsOpening] = useState(false);
   const [count, setCount] = useState(3);
-
   const [currentScreen, setCurrentScreen] = useState(0);
 
   const holdTimer = useRef(null);
   const openingTimer = useRef(null);
 
-  // Hold Button
+  // Hold button
 
   const startHold = () => {
     if (phase !== "intro" || isOpening) return;
@@ -375,10 +601,9 @@ export default function BirthdayApp() {
     setHolding(true);
 
     holdTimer.current = setTimeout(() => {
+      holdTimer.current = null;
       setHolding(false);
       setIsOpening(true);
-
-      // Curtains open, then countdown starts
 
       openingTimer.current = setTimeout(() => {
         setPhase("countdown");
@@ -397,22 +622,33 @@ export default function BirthdayApp() {
     }
   };
 
-  // Countdown 3, 2, 1
+  // Countdown: 3, 2, 1, 0
 
   useEffect(() => {
     if (phase !== "countdown") return;
 
     setCount(3);
 
-    const timer1 = setTimeout(() => setCount(2), 900);
-    const timer2 = setTimeout(() => setCount(1), 1800);
-    const timer3 = setTimeout(() => setPhase("main"), 2700);
+    const timers = [
+      setTimeout(() => setCount(2), 900),
+      setTimeout(() => setCount(1), 1800),
+      setTimeout(() => setCount(0), 2700),
+      setTimeout(() => setPhase("loading"), 3600),
+    ];
 
-    return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-      clearTimeout(timer3);
-    };
+    return () => timers.forEach(clearTimeout);
+  }, [phase]);
+
+  // Loading screen: 2 seconds
+
+  useEffect(() => {
+    if (phase !== "loading") return;
+
+    const timer = setTimeout(() => {
+      setPhase("welcome");
+    }, 2000);
+
+    return () => clearTimeout(timer);
   }, [phase]);
 
   // Cleanup
@@ -424,7 +660,7 @@ export default function BirthdayApp() {
     };
   }, []);
 
-  // Existing Website Screens
+  // Existing website screens
 
   const screens = [
     <Celebration
@@ -447,14 +683,13 @@ export default function BirthdayApp() {
 
   return (
     <div className="min-h-screen overflow-hidden relative bg-gradient-to-br from-purple-950/30 via-black to-purple-950/30">
-
       {/* Background Glow */}
 
       <div
         className="fixed inset-0 z-0 blur-[120px] opacity-20 pointer-events-none"
         style={{
           backgroundImage:
-            "radial-gradient(circle at 20% 25%, rgba(255,99,165,.6), transparent 40%)",
+            "radial-gradient(circle at 20% 25%,rgba(255,99,165,.6),transparent 40%)",
         }}
       />
 
@@ -462,13 +697,12 @@ export default function BirthdayApp() {
         className="fixed inset-0 z-0 blur-[120px] opacity-20 pointer-events-none"
         style={{
           backgroundImage:
-            "radial-gradient(circle at 80% 80%, rgba(99,102,241,.6), transparent 40%)",
+            "radial-gradient(circle at 80% 80%,rgba(99,102,241,.6),transparent 40%)",
         }}
       />
 
-      {/* Intro / Countdown / Main Website */}
-
       <AnimatePresence mode="wait">
+        {/* Intro */}
 
         {phase === "intro" && (
           <motion.div
@@ -487,36 +721,52 @@ export default function BirthdayApp() {
           </motion.div>
         )}
 
+        {/* Countdown */}
+
         {phase === "countdown" && (
           <motion.div
             key="countdown"
-            className="fixed inset-0 z-40 flex items-center justify-center"
-            style={{
-              background:
-                "radial-gradient(circle,#4c1742,#17051e 75%)",
-            }}
-            initial={{ opacity: 0, scale: 1.15 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.7 }}
-            transition={{ duration: 0.4 }}
+            className="fixed inset-0 z-40"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
           >
-            <motion.div
-              key={count}
-              initial={{ scale: 2, opacity: 0, rotate: -15 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              exit={{ scale: 0.3, opacity: 0 }}
-              transition={{ duration: 0.65 }}
-              className="font-bold text-white"
-              style={{
-                fontSize: "clamp(120px, 35vw, 230px)",
-                textShadow:
-                  "0 0 25px #ff8fc8, 0 0 70px #e94ca6",
-              }}
-            >
-              {count}
-            </motion.div>
+            <CountdownScreen count={count} />
           </motion.div>
         )}
+
+        {/* Loading */}
+
+        {phase === "loading" && (
+          <motion.div
+            key="loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <LoadingScreen />
+          </motion.div>
+        )}
+
+        {/* Birthday Welcome */}
+
+        {phase === "welcome" && (
+          <motion.div
+            key="welcome"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <BirthdayWelcome
+              onStart={() => {
+                setCurrentScreen(0);
+                setPhase("main");
+              }}
+            />
+          </motion.div>
+        )}
+
+        {/* Existing Birthday Website */}
 
         {phase === "main" && (
           <motion.div
@@ -531,9 +781,7 @@ export default function BirthdayApp() {
             </AnimatePresence>
           </motion.div>
         )}
-
       </AnimatePresence>
-
     </div>
   );
 }
