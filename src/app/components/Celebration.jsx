@@ -29,12 +29,12 @@ const GIFTS = [
     label: "Gift 2",
     color: "#f9f5f2",
     ribbon: "#c9184a",
-    badge: "SURPRISE 02",
-    emoji: "🍓",
-    title: "Wishes For Your New Year",
-    message:
-      "May this year bring peaceful mornings, sweet memories, and every wish coming true at the right time.",
-    note: "Made with care for your special day ✨",
+    badge: "SURPRISE 02 • PARTICLE REVEAL",
+    emoji: "✨",
+    title: "A Special Memory",
+    imageSrc: "/images/IMG-20260208-WA0026.jpg",
+    particleReveal: true,
+    note: "Formed from glowing light particles just like the reel.",
   },
   {
     id: 3,
@@ -43,11 +43,10 @@ const GIFTS = [
     color: "#9b2226",
     ribbon: "#e9c46a",
     badge: "SURPRISE 03",
-    emoji: "👑",
-    title: "Today Belongs To You",
-    message:
-      "Take a breath, smile big, and enjoy every bit of your birthday celebration today.",
-    note: "You can customize this gift text anytime.",
+    emoji: "📸",
+    title: "Birthday Moment",
+    imageSrc: "/images/1796181174123.jpg",
+    note: "Tap ✕ to close and check other surprises.",
   },
   {
     id: 4,
@@ -63,6 +62,208 @@ const GIFTS = [
     note: "Edit GIFTS array in Celebration.jsx to personalize.",
   },
 ];
+
+// ভিডিওর মতো ছোট আলোর কণা দিয়ে ছবি ফুটিয়ে তোলার কম্পোনেন্ট (Gift 2)
+function ParticlePhotoReveal({ src, replayKey }) {
+  const canvasRef = useRef(null);
+  const [fallbackImg, setFallbackImg] = useState(false);
+
+  useEffect(() => {
+    setFallbackImg(false);
+    let rafId;
+    let cancelled = false;
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = src;
+
+    img.onload = () => {
+      if (cancelled) return;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+
+      const cw = 300;
+      const ch = 340;
+      canvas.width = cw;
+      canvas.height = ch;
+
+      // ছবি স্যাম্পল করার জন্য অফস্ক্রিন ক্যানভাস
+      const off = document.createElement("canvas");
+      const cols = 78;
+      const rows = 88;
+      off.width = cols;
+      off.height = rows;
+      const octx = off.getContext("2d");
+
+      // aspect-ratio ঠিক রেখে ছবি ড্র করা
+      const imgAspect = img.width / img.height;
+      const boxAspect = cols / rows;
+      let sx = 0,
+        sy = 0,
+        sw = img.width,
+        sh = img.height;
+      if (imgAspect > boxAspect) {
+        sw = img.height * boxAspect;
+        sx = (img.width - sw) * 0.5;
+      } else {
+        sh = img.width / boxAspect;
+        sy = (img.height - sh) * 0.35;
+      }
+      octx.drawImage(img, sx, sy, sw, sh, 0, 0, cols, rows);
+
+      let pixels;
+      try {
+        pixels = octx.getImageData(0, 0, cols, rows).data;
+      } catch {
+        setFallbackImg(true);
+        return;
+      }
+
+      const cellW = cw / cols;
+      const cellH = ch / rows;
+
+      const dots = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const idx = (r * cols + c) * 4;
+          const red = pixels[idx];
+          const green = pixels[idx + 1];
+          const blue = pixels[idx + 2];
+          const alpha = pixels[idx + 3];
+          if (alpha < 40) continue;
+
+          const brightness = (red * 0.299 + green * 0.587 + blue * 0.114) / 255;
+          const tx = (c + 0.5) * cellW;
+          const ty = (r + 0.5) * cellH;
+
+          // বাইরের ও এলোমেলো পজিশন থেকে আলোর কণাগুলো ভেতরে এসে ছবির আকার নেবে
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 70 + Math.random() * 170;
+          dots.push({
+            tx,
+            ty,
+            sx: tx + Math.cos(angle) * dist,
+            sy: ty + Math.sin(angle) * dist,
+            x: tx + Math.cos(angle) * dist,
+            y: ty + Math.sin(angle) * dist,
+            red,
+            green,
+            blue,
+            brightness,
+            // ওপর থেকে নিচে/মাঝখান থেকে প্রগ্রেসিভ রিভিল টাইমিং
+            startDelay: Math.min(1.8, (r / rows) * 1.1 + Math.random() * 0.7),
+            duration: 1.35 + Math.random() * 0.85,
+            baseRadius: Math.max(1.1, Math.min(cellW, cellH) * (0.28 + brightness * 0.42)),
+          });
+        }
+      }
+
+      const startTime = performance.now();
+
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+      const frame = (now) => {
+        if (cancelled) return;
+        const elapsed = (now - startTime) / 1000;
+
+        ctx.fillStyle = "#120b10";
+        ctx.fillRect(0, 0, cw, ch);
+
+        let settledCount = 0;
+
+        for (let i = 0; i < dots.length; i++) {
+          const d = dots[i];
+          const localT = (elapsed - d.startDelay) / d.duration;
+
+          if (localT <= 0) {
+            // শুরুর মিটিমিটি আলোর কণা
+            const twinkle = 0.2 + 0.25 * Math.sin(now * 0.008 + i);
+            ctx.beginPath();
+            ctx.arc(d.sx, d.sy, 1.2, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 225, 238, ${twinkle})`;
+            ctx.fill();
+            continue;
+          }
+
+          const clamped = Math.min(1, localT);
+          const eased = easeOutCubic(clamped);
+          if (clamped >= 1) settledCount++;
+
+          const jitter = clamped < 1 ? (1 - clamped) * 2.2 : 0;
+          const curX =
+            d.sx + (d.tx - d.sx) * eased + Math.sin(now * 0.015 + i) * jitter;
+          const curY =
+            d.ty + (d.ty - d.sy) * eased + Math.cos(now * 0.015 + i) * jitter;
+
+          const rad =
+            d.baseRadius * (clamped < 1 ? 0.65 + 0.45 * eased : 1.05);
+
+          ctx.beginPath();
+          ctx.arc(curX, curY, rad, 0, Math.PI * 2);
+          ctx.fillStyle = `rgb(${d.red}, ${d.green}, ${d.blue})`;
+          ctx.fill();
+        }
+
+        // রিভিল শেষ হয়ে গেলে হালকা আসল ছবির নরম ব্লেন্ড দিয়ে ডিটেইল আরও শার্প করা
+        if (settledCount >= dots.length * 0.96) {
+          const blendAlpha = Math.min(0.45, (elapsed - 2.6) * 0.35);
+          if (blendAlpha > 0) {
+            ctx.save();
+            ctx.globalAlpha = blendAlpha;
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+            ctx.restore();
+          }
+        }
+
+        rafId = requestAnimationFrame(frame);
+      };
+
+      rafId = requestAnimationFrame(frame);
+    };
+
+    img.onerror = () => {
+      if (!cancelled) setFallbackImg(true);
+    };
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [src, replayKey]);
+
+  if (fallbackImg) {
+    return (
+      <img
+        src={src}
+        alt="Surprise memory"
+        style={{
+          width: "100%",
+          maxHeight: "310px",
+          objectFit: "cover",
+          borderRadius: "14px",
+        }}
+      />
+    );
+  }
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        width: "100%",
+        maxWidth: "300px",
+        height: "auto",
+        aspectRatio: "300 / 340",
+        borderRadius: "14px",
+        background: "#120b10",
+        boxShadow: "0 10px 24px rgba(0, 0, 0, 0.35)",
+        display: "block",
+        margin: "0 auto",
+      }}
+    />
+  );
+}
 
 // রেফারেন্স ছবির স্টাইলে রিয়েলিস্টিক কেক + মোমবাতি + ধোঁয়া ক্যানভাসে আঁকার ফাংশন
 function drawRealisticCakeScene(
@@ -104,7 +305,6 @@ function drawRealisticCakeScene(
   ctx.stroke();
   ctx.restore();
 
-  // কেকের ভ্যানিলা বডি আঁকার হেল্পার
   const drawCakeCylinder = (targetCtx) => {
     const bodyGrad = targetCtx.createLinearGradient(cx - rxTop, 0, cx + rxTop, 0);
     bodyGrad.addColorStop(0, "#e2c49e");
@@ -133,7 +333,6 @@ function drawRealisticCakeScene(
     targetCtx.font = "bold 16px Georgia, serif";
     targetCtx.fillText("♡", cx, topY + 91);
 
-    // ছোট লাল হার্ট ও মুক্তো স্প্রিংকলস
     const hearts = [
       [cx - 66, topY + 34, 9],
       [cx - 52, topY + 62, 8],
@@ -216,14 +415,12 @@ function drawRealisticCakeScene(
     ];
     berries.forEach(([stx, sty]) => {
       targetCtx.save();
-      // সবুজ পাতা
       targetCtx.fillStyle = "#3a6b35";
       targetCtx.beginPath();
       targetCtx.ellipse(stx - 3, sty - 6, 6, 2.5, -0.4, 0, Math.PI * 2);
       targetCtx.ellipse(stx + 4, sty - 6, 6, 2.5, 0.4, 0, Math.PI * 2);
       targetCtx.fill();
 
-      // স্ট্রবেরি বডি
       const bGrad = targetCtx.createRadialGradient(stx - 2, sty - 2, 1, stx, sty + 2, 11);
       bGrad.addColorStop(0, "#ff4d6d");
       bGrad.addColorStop(0.75, "#c9184a");
@@ -239,10 +436,8 @@ function drawRealisticCakeScene(
   };
 
   if (!cutPiece) {
-    // এখনো কাটা হয়নি: পুরো কেক আঁকা হবে
     drawCakeCylinder(ctx);
 
-    // কাটার সময় যে লাইন ধরে সোয়াইপ করা হচ্ছে
     if (cutLine && cutLine.p1 && cutLine.p2) {
       ctx.save();
       ctx.beginPath();
@@ -255,7 +450,6 @@ function drawRealisticCakeScene(
       ctx.restore();
     }
   } else {
-    // কাটা হয়ে গেছে: যে পলিগনটা কাটা হয়েছে, সেটা মূল কেক থেকে বাদ দিয়ে আলাদা অংশটা আঁকা হবে
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
@@ -268,7 +462,6 @@ function drawRealisticCakeScene(
     drawCakeCylinder(ctx);
     ctx.restore();
 
-    // আলাদা হয়ে যাওয়া কেকের অংশ (ড্র্যাগ করে মুভ করা যাবে)
     ctx.save();
     ctx.translate(cutPiece.offsetX, cutPiece.offsetY);
     ctx.beginPath();
@@ -280,7 +473,6 @@ function drawRealisticCakeScene(
     ctx.save();
     ctx.clip();
     drawCakeCylinder(ctx);
-    // কাটা প্রান্তের শ্যাডো ও ইনসাইড লেয়ার হাইলাইট
     ctx.strokeStyle = "rgba(110, 40, 25, 0.55)";
     ctx.lineWidth = 2.5;
     ctx.stroke();
@@ -295,13 +487,11 @@ function drawRealisticCakeScene(
     const myBot = topY + 6;
 
     ctx.save();
-    // মোমবাতির শ্যাডো
     ctx.beginPath();
     ctx.ellipse(mx + 2, myBot + 1, 4, 2, 0, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(0,0,0,0.18)";
     ctx.fill();
 
-    // মোমবাতির বডি
     ctx.beginPath();
     ctx.roundRect(mx - 3.2, myTop, 6.4, myBot - myTop, 2);
     ctx.fillStyle = "#fff9f2";
@@ -310,7 +500,6 @@ function drawRealisticCakeScene(
     ctx.strokeStyle = "#e5989b";
     ctx.stroke();
 
-    // গোলাপি স্ট্রাইপ
     ctx.strokeStyle = "#f2849e";
     ctx.lineWidth = 1.6;
     for (let sy = myTop + 6; sy < myBot - 2; sy += 8) {
@@ -320,7 +509,6 @@ function drawRealisticCakeScene(
       ctx.stroke();
     }
 
-    // সলতে
     ctx.beginPath();
     ctx.moveTo(mx, myTop);
     ctx.lineTo(mx, myTop - 5);
@@ -328,7 +516,6 @@ function drawRealisticCakeScene(
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // জ্বলন্ত আগুন
     if (c.lit) {
       const flicker = Math.sin(timeMs * 0.022 + idx * 1.7) * 2.2;
       const scaleY = 1 + Math.cos(timeMs * 0.019 + idx) * 0.1;
@@ -365,7 +552,6 @@ function drawRealisticCakeScene(
       ctx.restore();
     }
 
-    // নিভে যাওয়ার পর ধোঁয়া ওঠা
     if (!c.lit && c.smokeStart) {
       const elapsed = (timeMs - c.smokeStart) / 1000;
       if (elapsed >= 0 && elapsed < 2.2) {
@@ -401,6 +587,7 @@ export default function Celebration({ onComplete, onNext }) {
 
   const [openedIds, setOpenedIds] = useState([]);
   const [selectedGift, setSelectedGift] = useState(null);
+  const [replayKey, setReplayKey] = useState(0);
   const [particles, setParticles] = useState([]);
 
   const canvasRef = useRef(null);
@@ -422,7 +609,6 @@ export default function Celebration({ onComplete, onNext }) {
     setParticles(list);
   }, []);
 
-  // ক্যানভাস রেন্ডার লুপ (আগুনের কম্পন ও ধোঁয়ার জন্য)
   useEffect(() => {
     let rafId;
     const render = (now) => {
@@ -468,7 +654,6 @@ export default function Celebration({ onComplete, onNext }) {
     };
   };
 
-  // মোমবাতির আগুনে ট্যাপ করলে আগুন নেভানো
   const handleCanvasClick = (e) => {
     if (phase !== "wish") return;
     const pt = getCanvasPoint(e);
@@ -498,7 +683,6 @@ export default function Celebration({ onComplete, onNext }) {
     }
   };
 
-  // কাটা অংশটা পলিগন হিসেবে তৈরি করা (যেখানে ও যেভাবে কাটা হয়েছে ঠিক সেটাই)
   const buildCutPolygon = (p1, p2, rect) => {
     const cx = rect.width * 0.5;
     const baseY = rect.height * 0.78;
@@ -511,7 +695,6 @@ export default function Celebration({ onComplete, onNext }) {
     const dx = p2.x - p1.x;
     const dy = p2.y - p1.y;
     const len = Math.hypot(dx, dy) || 1;
-    // কাটার রেখার লম্ব দিক দিয়ে একটি স্লাইস-ওয়েজ পলিগন তৈরি
     const nx = (-dy / len) * 34;
     const ny = (dx / len) * 34;
 
@@ -527,13 +710,10 @@ export default function Celebration({ onComplete, onNext }) {
       { x: startX + nx, y: startY + ny },
     ];
 
-    const moveX = (nx / 34) * 20;
-    const moveY = (ny / 34) * 20;
-
     return {
       poly,
-      offsetX: moveX,
-      offsetY: moveY,
+      offsetX: (nx / 34) * 20,
+      offsetY: (ny / 34) * 20,
     };
   };
 
@@ -541,7 +721,6 @@ export default function Celebration({ onComplete, onNext }) {
     const pt = getCanvasPoint(e);
     if (!pt) return;
 
-    // কাটার পর সেই কাটা অংশটা ধরে মুভ করার জন্য
     if (cutPiece) {
       pieceDragStartRef.current = {
         x: pt.x - cutPiece.offsetX,
@@ -598,6 +777,9 @@ export default function Celebration({ onComplete, onNext }) {
 
   const handleGiftClick = (gift) => {
     setSelectedGift(gift);
+    if (gift.particleReveal) {
+      setReplayKey((k) => k + 1);
+    }
     if (!openedIds.includes(gift.id)) {
       setOpenedIds((prev) => [...prev, gift.id]);
     }
@@ -627,7 +809,6 @@ export default function Celebration({ onComplete, onNext }) {
           font-family: Georgia, "Times New Roman", serif;
         }
 
-        /* ব্যাকগ্রাউন্ডের ওপরে বেলুন ডেকোরেশন */
         .bg-balloons-top {
           position: relative;
           width: 100%;
@@ -672,7 +853,6 @@ export default function Celebration({ onComplete, onNext }) {
           50% { transform: translateY(-6px) rotate(2.5deg); }
         }
 
-        /* উপরের নির্দেশনা লেখা */
         .top-guide-box {
           position: relative;
           z-index: 15;
@@ -699,7 +879,6 @@ export default function Celebration({ onComplete, onNext }) {
           border: 1px solid rgba(155, 36, 52, 0.25);
         }
 
-        /* মাঝখানে মার্বেল টেবিল: বামে ২ গিফট + মাঝে বড় কেক + ডানে ২ গিফট */
         .center-table-area {
           position: relative;
           width: 100%;
@@ -845,7 +1024,6 @@ export default function Celebration({ onComplete, onNext }) {
           display: block;
         }
 
-        /* নিচের অংশ */
         .bottom-bar {
           position: relative;
           z-index: 15;
@@ -873,11 +1051,10 @@ export default function Celebration({ onComplete, onNext }) {
           box-shadow: 0 5px 14px rgba(128, 15, 47, 0.35);
         }
 
-        /* ফুল-স্ক্রিন সারপ্রাইজ ওভারলে */
         .gift-modal-bg {
           position: fixed;
           inset: 0;
-          background: rgba(30, 12, 16, 0.68);
+          background: rgba(24, 10, 14, 0.72);
           backdrop-filter: blur(5px);
           z-index: 1000;
           display: flex;
@@ -892,9 +1069,9 @@ export default function Celebration({ onComplete, onNext }) {
           max-width: 390px;
           background: linear-gradient(180deg, #fffdfb 0%, #fdf0f3 100%);
           border-radius: 22px;
-          padding: 28px 22px 24px;
+          padding: 26px 20px 22px;
           text-align: center;
-          box-shadow: 0 20px 45px rgba(20, 6, 10, 0.4);
+          box-shadow: 0 20px 45px rgba(20, 6, 10, 0.42);
           border: 2px solid #f4acb7;
         }
 
@@ -922,17 +1099,17 @@ export default function Celebration({ onComplete, onNext }) {
           background: #ffe5ec;
           padding: 4px 12px;
           border-radius: 999px;
-          margin-bottom: 10px;
+          margin-bottom: 8px;
         }
 
         .gift-modal-emoji {
-          font-size: 2.9rem;
-          margin-bottom: 8px;
+          font-size: 2.6rem;
+          margin-bottom: 6px;
         }
 
         .gift-modal-h3 {
           margin: 0 0 10px;
-          font-size: 1.35rem;
+          font-size: 1.32rem;
           color: #3a141e;
         }
 
@@ -943,14 +1120,36 @@ export default function Celebration({ onComplete, onNext }) {
           color: #543039;
         }
 
+        .gift-photo-frame {
+          width: 100%;
+          max-height: 330px;
+          object-fit: cover;
+          border-radius: 14px;
+          box-shadow: 0 8px 20px rgba(45, 18, 25, 0.22);
+          display: block;
+          margin: 0 auto 10px;
+        }
+
+        .replay-reveal-btn {
+          margin-top: 8px;
+          margin-bottom: 6px;
+          background: #ffe5ec;
+          color: #9b182e;
+          border: 1px solid #f4acb7;
+          padding: 5px 14px;
+          border-radius: 999px;
+          font-size: 0.78rem;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
         .gift-modal-note {
-          margin: 0;
-          font-size: 0.82rem;
+          margin: 6px 0 0;
+          font-size: 0.8rem;
           color: #9b182e;
           font-style: italic;
         }
 
-        /* ঝরি ও স্নোফল */
         .celebrate-drop {
           position: fixed;
           top: -16px;
@@ -975,7 +1174,6 @@ export default function Celebration({ onComplete, onNext }) {
         }
       `}</style>
 
-      {/* কেক কাটার পর ঝরি ও স্নোফল */}
       {particles.map((p) => (
         <span
           key={p.id}
@@ -992,7 +1190,6 @@ export default function Celebration({ onComplete, onNext }) {
         />
       ))}
 
-      {/* ব্যাকগ্রাউন্ডের ওপরে বেলুন */}
       <div className="bg-balloons-top">
         <div className="bal-pair">
           <div className="bal-item" style={{ "--bc": "#ff8fab" }} />
@@ -1004,7 +1201,6 @@ export default function Celebration({ onComplete, onNext }) {
         </div>
       </div>
 
-      {/* উপরের নির্দেশনা লেখা */}
       <div className="top-guide-box">
         {phase === "wish" && (
           <>
@@ -1034,7 +1230,6 @@ export default function Celebration({ onComplete, onNext }) {
         )}
       </div>
 
-      {/* মাঝে বড় কেক + বামে ২ গিফট + ডানে ২ গিফট */}
       <div className="center-table-area">
         <div className="side-gifts-col">
           {leftGifts.map((gift) => {
@@ -1106,7 +1301,6 @@ export default function Celebration({ onComplete, onNext }) {
         </div>
       </div>
 
-      {/* নিচের স্ট্যাটাস ও নেক্সট বাটন */}
       <div className="bottom-bar">
         <p className="bottom-status-txt">
           {phase === "wish"
@@ -1125,7 +1319,6 @@ export default function Celebration({ onComplete, onNext }) {
         )}
       </div>
 
-      {/* গিফট ওপেন মোডাল */}
       {selectedGift && (
         <div className="gift-modal-bg" onClick={() => setSelectedGift(null)}>
           <div className="gift-modal-panel" onClick={(e) => e.stopPropagation()}>
@@ -1138,9 +1331,35 @@ export default function Celebration({ onComplete, onNext }) {
               ✕
             </button>
             <span className="gift-modal-badge">{selectedGift.badge}</span>
-            <div className="gift-modal-emoji">{selectedGift.emoji}</div>
+            {!selectedGift.imageSrc && (
+              <div className="gift-modal-emoji">{selectedGift.emoji}</div>
+            )}
             <h3 className="gift-modal-h3">{selectedGift.title}</h3>
-            <p className="gift-modal-p">{selectedGift.message}</p>
+
+            {selectedGift.particleReveal && selectedGift.imageSrc ? (
+              <>
+                <ParticlePhotoReveal
+                  src={selectedGift.imageSrc}
+                  replayKey={replayKey}
+                />
+                <button
+                  type="button"
+                  className="replay-reveal-btn"
+                  onClick={() => setReplayKey((k) => k + 1)}
+                >
+                  ↻ Replay Light Reveal
+                </button>
+              </>
+            ) : selectedGift.imageSrc ? (
+              <img
+                src={selectedGift.imageSrc}
+                alt={selectedGift.title}
+                className="gift-photo-frame"
+              />
+            ) : (
+              <p className="gift-modal-p">{selectedGift.message}</p>
+            )}
+
             <p className="gift-modal-note">{selectedGift.note}</p>
           </div>
         </div>
