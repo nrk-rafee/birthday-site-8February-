@@ -34,7 +34,7 @@ const GIFTS = [
     title: "A Special Memory",
     imageSrc: "/images/IMG-20260208-WA0026.jpg",
     particleReveal: true,
-    note: "Glowing light particles gather onto the character on a dark stage.",
+    note: "Character contour & glowing light dots forming on a pure black canvas.",
   },
   {
     id: 3,
@@ -64,19 +64,15 @@ const GIFTS = [
   },
 ];
 
-// কালো স্টেজে ক্যারেক্টারের ওপর আলোর কণা জমে আসল ছবি ফুটিয়ে তোলার কম্পোনেন্ট (Gift 2)
+// ভিডিওর মতো কালো ব্যাকগ্রাউন্ডে শুধু ক্যারেক্টারের এজ/ডট থেকে আলোর কণায় ফুটিয়ে তোলার কম্পোনেন্ট
 function CharacterLightReveal({ src, replayKey }) {
-  const overlayCanvasRef = useRef(null);
-  const [revealProgress, setRevealProgress] = useState(0);
+  const canvasRef = useRef(null);
 
   useEffect(() => {
-    setRevealProgress(0);
     let rafId;
     let cancelled = false;
-    const t0 = performance.now();
-    const totalDuration = 3400; // ৩.৪ সেকেন্ডে আলোর কণা জমে ছবি পরিষ্কার হবে
 
-    const canvas = overlayCanvasRef.current;
+    const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
 
@@ -85,130 +81,201 @@ function CharacterLightReveal({ src, replayKey }) {
     canvas.width = w;
     canvas.height = h;
 
-    // ক্যারেক্টার জোন (ছবির ডান-মাঝের অংশ যেখানে মানুষটি আছেন)
-    const charCenterX = w * 0.62;
-    const charCenterY = h * 0.52;
-    const charRx = w * 0.34;
-    const charRy = h * 0.44;
+    // শুরুতে পুরো ক্যানভাস কালো
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, w, h);
 
-    const sparks = Array.from({ length: 260 }).map((_, idx) => {
-      // শুরুতে এলোমেলো পজিশন থেকে ক্যারেক্টারের দিকে এসে মিলিত হবে
-      const ang = (idx * 2.39996) % (Math.PI * 2);
-      const radFactor = Math.sqrt(Math.random());
-      const targetX = charCenterX + Math.cos(ang) * charRx * radFactor;
-      const targetY = charCenterY + Math.sin(ang) * charRy * radFactor;
+    // অফস্ক্রিন স্যাম্পলিং ক্যানভাস
+    const cols = 140;
+    const rows = 172;
+    const off = document.createElement("canvas");
+    off.width = cols;
+    off.height = rows;
+    const octx = off.getContext("2d");
 
-      const startAngle = Math.random() * Math.PI * 2;
-      const startDist = 90 + Math.random() * 180;
+    const img = new Image();
+    img.src = src;
 
-      return {
-        tx: targetX,
-        ty: targetY,
-        sx: Math.max(10, Math.min(w - 10, targetX + Math.cos(startAngle) * startDist)),
-        sy: Math.max(10, Math.min(h - 10, targetY + Math.sin(startAngle) * startDist)),
-        delay: Math.random() * 0.45,
-        dur: 0.55 + Math.random() * 0.35,
-        size: 1.4 + Math.random() * 2.1,
-      };
-    });
-
-    const easeOutQuart = (x) => 1 - Math.pow(1 - x, 4);
-
-    const step = (now) => {
+    img.onload = () => {
       if (cancelled) return;
-      const rawT = Math.min(1, (now - t0) / totalDuration);
-      setRevealProgress(rawT);
 
-      ctx.clearRect(0, 0, w, h);
-
-      // শুরুর দিকে চারপাশে অন্ধকার/আলোর আবহ, ধীরে ধীরে সরে গিয়ে নিচের আসল ছবি ফুটে উঠবে
-      const darkCurtainAlpha = Math.max(0, 1 - rawT * 1.18);
-      if (darkCurtainAlpha > 0.01) {
-        ctx.fillStyle = `rgba(5, 5, 8, ${darkCurtainAlpha})`;
-        ctx.fillRect(0, 0, w, h);
+      const imgAspect = img.width / img.height;
+      const boxAspect = cols / rows;
+      let sx = 0,
+        sy = 0,
+        sw = img.width,
+        sh = img.height;
+      if (imgAspect > boxAspect) {
+        sw = img.height * boxAspect;
+        sx = (img.width - sw) * 0.56;
+      } else {
+        sh = img.width / boxAspect;
+        sy = (img.height - sh) * 0.22;
       }
 
-      // ক্যারেক্টারের ওপর আলোর কণাগুলো জমে যাওয়ার অ্যানিমেশন
-      for (let i = 0; i < sparks.length; i++) {
-        const sp = sparks[i];
-        const localP = Math.max(0, Math.min(1, (rawT - sp.delay) / sp.dur));
-        const e = easeOutQuart(localP);
+      octx.drawImage(img, sx, sy, sw, sh, 0, 0, cols, rows);
 
-        const curX = sp.sx + (sp.tx - sp.sx) * e;
-        const curY = sp.ty + (sp.ty - sp.sy) * e;
+      let grayMap = null;
+      let colorMap = null;
 
-        const dotAlpha =
-          rawT < 0.85
-            ? 0.45 + 0.55 * (1 - localP * 0.4)
-            : Math.max(0, (1 - (rawT - 0.85) / 0.15) * 0.7);
+      try {
+        const imgData = octx.getImageData(0, 0, cols, rows).data;
+        grayMap = new Float32Array(cols * rows);
+        colorMap = new Uint8ClampedArray(cols * rows * 3);
 
-        if (dotAlpha > 0.02) {
-          ctx.beginPath();
-          ctx.arc(curX, curY, sp.size, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 244, 214, ${dotAlpha})`;
-          ctx.shadowColor = "rgba(255, 220, 150, 0.9)";
-          ctx.shadowBlur = 7;
-          ctx.fill();
-          ctx.shadowBlur = 0;
+        for (let i = 0; i < cols * rows; i++) {
+          const r = imgData[i * 4];
+          const g = imgData[i * 4 + 1];
+          const b = imgData[i * 4 + 2];
+          grayMap[i] = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+          colorMap[i * 3] = r;
+          colorMap[i * 3 + 1] = g;
+          colorMap[i * 3 + 2] = b;
+        }
+      } catch {
+        grayMap = null;
+      }
+
+      const cellW = w / cols;
+      const cellH = h / rows;
+      const points = [];
+
+      if (grayMap) {
+        // Sobel edge + ক্যারেক্টার অঞ্চল থেকে পয়েন্ট তৈরি (ব্যানার ও ব্যাকগ্রাউন্ড বাদে)
+        for (let r = 2; r < rows - 2; r++) {
+          for (let c = 2; c < cols - 2; c++) {
+            const nx = c / cols;
+            const ny = r / rows;
+
+            // ওপরের-বামের 'HAPPY BIRTHDAY' ব্যানার ও বাইরের কোণা বাদ দিয়ে ক্যারেক্টার এরিয়া
+            const isBanner = ny < 0.45 && nx < 0.45;
+            const inCharacterBounds = nx > 0.28 && nx < 0.96 && ny > 0.14 && ny < 0.98;
+            if (isBanner || !inCharacterBounds) continue;
+
+            const idx = r * cols + c;
+            const gx =
+              -grayMap[(r - 1) * cols + (c - 1)] +
+              grayMap[(r - 1) * cols + (c + 1)] -
+              2 * grayMap[r * cols + (c - 1)] +
+              2 * grayMap[r * cols + (c + 1)] -
+              grayMap[(r + 1) * cols + (c - 1)] +
+              grayMap[(r + 1) * cols + (c + 1)];
+
+            const gy =
+              -grayMap[(r - 1) * cols + (c - 1)] -
+              2 * grayMap[(r - 1) * cols + c] -
+              grayMap[(r - 1) * cols + (c + 1)] +
+              grayMap[(r + 1) * cols + (c - 1)] +
+              2 * grayMap[(r + 1) * cols + c] +
+              grayMap[(r + 1) * cols + (c + 1)];
+
+            const edgeMag = Math.hypot(gx, gy);
+            const lum = grayMap[idx];
+
+            // স্পষ্ট এজ অথবা উজ্জ্বল ক্যারেক্টার পিক্সেল
+            if (edgeMag > 0.24 || (lum > 0.34 && (r + c) % 2 === 0)) {
+              const tx = (c + 0.5) * cellW;
+              const ty = (r + 0.5) * cellH;
+              const ang = Math.random() * Math.PI * 2;
+              const dist = 28 + Math.random() * 90;
+
+              points.push({
+                tx,
+                ty,
+                sx: Math.max(8, Math.min(w - 8, tx + Math.cos(ang) * dist)),
+                sy: Math.max(8, Math.min(h - 8, ty + Math.sin(ang) * dist)),
+                r: colorMap[idx * 3],
+                g: colorMap[idx * 3 + 1],
+                b: colorMap[idx * 3 + 2],
+                edgeMag,
+                delay: Math.min(2.4, ny * 1.4 + Math.random() * 0.95),
+                dur: 1.1 + Math.random() * 0.75,
+                size: edgeMag > 0.35 ? 1.55 : 1.2,
+              });
+            }
+          }
         }
       }
 
-      if (rawT < 1) {
-        rafId = requestAnimationFrame(step);
-      }
+      const t0 = performance.now();
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+      const animate = (now) => {
+        if (cancelled) return;
+        const elapsed = (now - t0) / 1000;
+
+        // হালকা ট্রেইল ফেইড যাতে আগের কণাগুলো সরে গিয়ে তীক্ষ্ণ আকার ফোটে
+        ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
+        ctx.fillRect(0, 0, w, h);
+
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i];
+          const local = (elapsed - p.delay) / p.dur;
+          if (local <= 0) continue;
+
+          const t = Math.min(1, local);
+          const e = easeOutCubic(t);
+
+          const x = p.sx + (p.tx - p.sx) * e;
+          const y = p.ty + (p.ty - p.sy) * e;
+
+          // শুরুতে সাদা-রুপালি আলোর কণা, settled হলে আসল রঙের সূক্ষ্ম কণা
+          const mix = t;
+          const cr = Math.round(235 + (p.r - 235) * mix);
+          const cg = Math.round(242 + (p.g - 242) * mix);
+          const cb = Math.round(255 + (p.b - 255) * mix);
+
+          ctx.beginPath();
+          ctx.arc(x, y, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgb(${cr}, ${cg}, ${cb})`;
+          ctx.fill();
+
+          // কাছাকাছি কণাগুলোর মাঝে সূক্ষ্ম আলোর সংযোগ রেখা (ভিডিওর মতো ওয়্যার/পয়েন্ট লুক)
+          if (t < 0.92 && i % 5 === 0 && i + 1 < points.length) {
+            const nextP = points[i + 1];
+            const nLocal = Math.max(0, Math.min(1, (elapsed - nextP.delay) / nextP.dur));
+            if (nLocal > 0.15) {
+              const nx2 = nextP.sx + (nextP.tx - nextP.sx) * easeOutCubic(nLocal);
+              const ny2 = nextP.sy + (nextP.ty - nextP.sy) * easeOutCubic(nLocal);
+              if (Math.hypot(x - nx2, y - ny2) < 18) {
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(nx2, ny2);
+                ctx.strokeStyle = "rgba(210, 230, 255, 0.22)";
+                ctx.lineWidth = 0.7;
+                ctx.stroke();
+              }
+            }
+          }
+        }
+
+        rafId = requestAnimationFrame(animate);
+      };
+
+      rafId = requestAnimationFrame(animate);
     };
 
-    rafId = requestAnimationFrame(step);
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
   }, [src, replayKey]);
 
-  // ছবির যে অংশে ক্যারেক্টার আছে, আলোর কণা জমতে জমতে সেটাই ক্লিয়ার হয়ে ফুটে উঠবে
-  const clipRadius = Math.round(revealProgress * 85);
-
   return (
-    <div
+    <canvas
+      ref={canvasRef}
       style={{
-        position: "relative",
         width: "100%",
         maxWidth: "340px",
+        height: "auto",
         aspectRatio: "340 / 420",
-        margin: "0 auto",
         borderRadius: "14px",
-        overflow: "hidden",
         background: "#000000",
-        boxShadow: "0 12px 30px rgba(0, 0, 0, 0.55)",
+        boxShadow: "0 12px 30px rgba(0, 0, 0, 0.6)",
+        display: "block",
+        margin: "0 auto",
       }}
-    >
-      {/* আসল ছবি (ক্যারেক্টারের জায়গা থেকে আলোর কণার সাথে ফুটে উঠবে) */}
-      <img
-        src={src}
-        alt="Special memory"
-        style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          display: "block",
-          clipPath: `circle(${clipRadius}% at 62% 50%)`,
-          filter: `brightness(${0.75 + revealProgress * 0.25}) contrast(${1.05})`,
-          transition: "filter 0.15s linear",
-        }}
-      />
-
-      {/* আলোর কণা ও কালো আবহের ক্যানভাস ওভারলে */}
-      <canvas
-        ref={overlayCanvasRef}
-        style={{
-          position: "absolute",
-          inset: 0,
-          width: "100%",
-          height: "100%",
-          pointerEvents: "none",
-        }}
-      />
-    </div>
+    />
   );
 }
 
@@ -1019,7 +1086,7 @@ export default function Celebration({ onComplete, onNext }) {
         }
 
         .gift-modal-panel.dark-stage {
-          background: #08080a;
+          background: #000000;
           border-color: rgba(255, 255, 255, 0.16);
           color: #ffffff;
         }
