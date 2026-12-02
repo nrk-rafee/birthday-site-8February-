@@ -34,7 +34,7 @@ const GIFTS = [
     title: "A Special Memory",
     imageSrc: "/images/birthday.png",
     livingPortraitReveal: true,
-    note: "Move cursor or touch to interact as light cells form the portrait.",
+    note: "Background removed on pure black — move cursor or touch to interact.",
   },
   {
     id: 3,
@@ -64,7 +64,7 @@ const GIFTS = [
   },
 ];
 
-// Living Portrait Grid + Light Reveal (black canvas, gradual reveal, cursor/touch response)
+// Living Portrait Grid Reveal (Pure black background, character only, cursor/touch response)
 function LivingPortraitReveal({ src, replayKey }) {
   const canvasRef = useRef(null);
   const pointerRef = useRef({ x: -999, y: -999, active: false });
@@ -91,14 +91,13 @@ function LivingPortraitReveal({ src, replayKey }) {
     img.onload = () => {
       if (cancelled) return;
 
-      const cols = 72;
-      const rows = 84;
+      const cols = 76;
+      const rows = 88;
       const off = document.createElement("canvas");
       off.width = cols;
       off.height = rows;
       const octx = off.getContext("2d");
 
-      // মূল ছবির অনুপাত ঠিক রেখে ফিট করা
       const imgAspect = img.width / img.height;
       const boxAspect = cols / rows;
       let sx = 0,
@@ -123,6 +122,27 @@ function LivingPortraitReveal({ src, replayKey }) {
         const data = octx.getImageData(0, 0, cols, rows).data;
         pixelSamplingOk = true;
 
+        // ছবির বর্ডার থেকে ব্যাকগ্রাউন্ডের গড় রঙ বের করা
+        let bgR = 0,
+          bgG = 0,
+          bgB = 0,
+          bgCount = 0;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const isBorder = r < 4 || r >= rows - 4 || c < 4 || c >= cols - 4;
+            if (!isBorder) continue;
+            const idx = (r * cols + c) * 4;
+            bgR += data[idx];
+            bgG += data[idx + 1];
+            bgB += data[idx + 2];
+            bgCount++;
+          }
+        }
+        bgR /= Math.max(1, bgCount);
+        bgG /= Math.max(1, bgCount);
+        bgB /= Math.max(1, bgCount);
+
         const cellW = w / cols;
         const cellH = h / rows;
 
@@ -133,28 +153,41 @@ function LivingPortraitReveal({ src, replayKey }) {
             const green = data[idx + 1];
             const blue = data[idx + 2];
             const alpha = data[idx + 3];
-            if (alpha < 35) continue;
+            if (alpha < 40) continue;
 
+            const nx = c / cols;
+            const ny = r / rows;
+
+            // রঙের পার্থক্য ও স্যাচুরেশন/ডার্কনেস দিয়ে ব্যাকগ্রাউন্ড বাদ দিয়ে ক্যারেক্টার রাখা
+            const diffFromBg = Math.hypot(red - bgR, green - bgG, blue - bgB);
+            const maxCh = Math.max(red, green, blue);
+            const minCh = Math.min(red, green, blue);
+            const saturation = maxCh > 0 ? (maxCh - minCh) / maxCh : 0;
             const luma = (red * 0.299 + green * 0.587 + blue * 0.114) / 255;
-            if (luma < 0.08) continue;
+
+            // ওপরের-বামের ফাঁকা জায়গা ও হালকা ধূসর-সাদা ব্যাকগ্রাউন্ড বাদ দেওয়া
+            const isLightNeutralBg = diffFromBg < 36 && saturation < 0.22 && luma > 0.45;
+            const isTopLeftEmpty = ny < 0.34 && nx < 0.36 && saturation < 0.25;
+            const isBottomLeftEmpty = ny > 0.78 && nx < 0.22 && saturation < 0.25;
+
+            if (isLightNeutralBg || isTopLeftEmpty || isBottomLeftEmpty) continue;
+            if (diffFromBg < 20 && saturation < 0.18) continue;
 
             const bx = (c + 0.5) * cellW;
             const by = (r + 0.5) * cellH;
-            const ny = r / rows;
-            const nx = c / cols;
 
             cells.push({
               bx,
               by,
-              ox: (Math.random() - 0.5) * 48,
-              oy: (Math.random() - 0.5) * 48,
+              ox: (Math.random() - 0.5) * 42,
+              oy: (Math.random() - 0.5) * 42,
               red,
               green,
               blue,
               luma,
               phase: Math.random() * Math.PI * 2,
-              delay: Math.min(2.2, ny * 1.15 + Math.abs(nx - 0.5) * 0.65 + Math.random() * 0.65),
-              dur: 1.05 + Math.random() * 0.65,
+              delay: Math.min(2.1, ny * 1.1 + Math.abs(nx - 0.52) * 0.55 + Math.random() * 0.6),
+              dur: 1.0 + Math.random() * 0.65,
             });
           }
         }
@@ -162,27 +195,24 @@ function LivingPortraitReveal({ src, replayKey }) {
         pixelSamplingOk = false;
       }
 
-      // যদি কোনো কারণে getImageData ব্লক হয়, তাহলে গ্রিড পয়েন্ট ফলব্যাক দিয়ে ছবিটি ফুটে উঠবে
       if (!pixelSamplingOk || cells.length === 0) {
         const cellW = w / cols;
         const cellH = h / rows;
-        for (let r = 2; r < rows - 2; r++) {
-          for (let c = 2; c < cols - 2; c++) {
+        for (let r = 8; r < rows - 6; r++) {
+          for (let c = 18; c < cols - 8; c++) {
             const bx = (c + 0.5) * cellW;
             const by = (r + 0.5) * cellH;
-            const distCenter = Math.hypot((c - cols / 2) / (cols / 2), (r - rows / 2) / (rows / 2));
-            if (distCenter > 0.96) continue;
             cells.push({
               bx,
               by,
-              ox: (Math.random() - 0.5) * 35,
-              oy: (Math.random() - 0.5) * 35,
-              red: 245,
-              green: 215,
-              blue: 195,
-              luma: Math.max(0.25, 1 - distCenter * 0.65),
+              ox: (Math.random() - 0.5) * 32,
+              oy: (Math.random() - 0.5) * 32,
+              red: 235,
+              green: 195,
+              blue: 175,
+              luma: 0.75,
               phase: Math.random() * Math.PI * 2,
-              delay: Math.min(2.1, (r / rows) * 1.2 + Math.random() * 0.6),
+              delay: Math.min(2.0, (r / rows) * 1.1 + Math.random() * 0.5),
               dur: 1.0 + Math.random() * 0.6,
             });
           }
@@ -192,23 +222,15 @@ function LivingPortraitReveal({ src, replayKey }) {
       const t0 = performance.now();
       const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
       const cellW = w / cols;
-      const cellH = h / rows;
+      const dotMaxR = Math.min(cellW * 0.56, 3.2);
 
       const renderFrame = (now) => {
         if (cancelled) return;
         const elapsed = (now - t0) / 1000;
 
+        // একদম পিওর ব্ল্যাক ব্যাকগ্রাউন্ড
         ctx.fillStyle = "#000000";
         ctx.fillRect(0, 0, w, h);
-
-        // পোর্ট্রেটের নিচে হালকা নরম আভা যাতে রিভিল হওয়ার পর আসল ছবি প্রাণবন্ত দেখায়
-        const fullRevealFactor = Math.min(1, Math.max(0, (elapsed - 1.5) / 1.8));
-        if (fullRevealFactor > 0.02) {
-          ctx.save();
-          ctx.globalAlpha = fullRevealFactor * 0.42;
-          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
-          ctx.restore();
-        }
 
         const ptr = pointerRef.current;
 
@@ -220,14 +242,12 @@ function LivingPortraitReveal({ src, replayKey }) {
           const t = Math.min(1, p);
           const e = easeOutCubic(t);
 
-          // Living breathing + shimmer motion
-          const breathX = Math.sin(now * 0.0022 + cell.phase) * (0.5 + (1 - t) * 2.2);
-          const breathY = Math.cos(now * 0.0019 + cell.phase) * (0.5 + (1 - t) * 2.2);
+          const breathX = Math.sin(now * 0.0022 + cell.phase) * (0.45 + (1 - t) * 2.0);
+          const breathY = Math.cos(now * 0.0019 + cell.phase) * (0.45 + (1 - t) * 2.0);
 
           let x = cell.bx + cell.ox * (1 - e) + breathX;
           let y = cell.by + cell.oy * (1 - e) + breathY;
 
-          // Cursor / Touch ripple displacement
           if (ptr.active) {
             const dx = x - ptr.x;
             const dy = y - ptr.y;
@@ -239,14 +259,13 @@ function LivingPortraitReveal({ src, replayKey }) {
             }
           }
 
-          const shimmer = 0.85 + 0.15 * Math.sin(now * 0.005 + cell.phase);
-          const dotR = Math.max(1.1, Math.min(cellW * 0.56, (1.1 + cell.luma * 2.2) * shimmer));
+          const shimmer = 0.86 + 0.14 * Math.sin(now * 0.005 + cell.phase);
+          const dotR = Math.max(1.15, Math.min(dotMaxR, (1.15 + cell.luma * 2.1) * shimmer));
 
-          // শুরুতে উজ্জ্বল আলোর ডট, ধীরে ধীরে ছবির আসল রঙে সেটল হবে
           const settle = Math.min(1, Math.max(0, (t - 0.25) / 0.75));
-          const rCol = Math.round(240 + (cell.red - 240) * settle);
-          const gCol = Math.round(235 + (cell.green - 235) * settle);
-          const bCol = Math.round(245 + (cell.blue - 245) * settle);
+          const rCol = Math.round(242 + (cell.red - 242) * settle);
+          const gCol = Math.round(236 + (cell.green - 236) * settle);
+          const bCol = Math.round(248 + (cell.blue - 248) * settle);
 
           ctx.beginPath();
           ctx.arc(x, y, dotR, 0, Math.PI * 2);
@@ -298,7 +317,7 @@ function LivingPortraitReveal({ src, replayKey }) {
         aspectRatio: "360 / 420",
         borderRadius: "14px",
         background: "#000000",
-        boxShadow: "0 12px 30px rgba(0, 0, 0, 0.65)",
+        boxShadow: "0 12px 30px rgba(0, 0, 0, 0.7)",
         display: "block",
         margin: "0 auto",
         touchAction: "none",
