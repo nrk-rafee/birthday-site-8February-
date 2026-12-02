@@ -34,7 +34,7 @@ const GIFTS = [
     title: "A Special Memory",
     imageSrc: "/images/birthday.png",
     livingPortraitReveal: true,
-    note: "Background removed on pure black — move cursor or touch to interact.",
+    note: "Pure black background with character only — move cursor or touch to interact.",
   },
   {
     id: 3,
@@ -64,7 +64,24 @@ const GIFTS = [
   },
 ];
 
-// Living Portrait Grid Reveal (Pure black background, character only, cursor/touch response)
+// Point-in-polygon helper
+function isPointInPoly(pt, poly) {
+  if (!poly || poly.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i].x,
+      yi = poly[i].y;
+    const xj = poly[j].x,
+      yj = poly[j].y;
+    const intersect =
+      yi > pt.y !== yj > pt.y &&
+      pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-7) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+// Living Portrait Grid Reveal (Pure black background, background cells removed, character only)
 function LivingPortraitReveal({ src, replayKey }) {
   const canvasRef = useRef(null);
   const pointerRef = useRef({ x: -999, y: -999, active: false });
@@ -91,8 +108,8 @@ function LivingPortraitReveal({ src, replayKey }) {
     img.onload = () => {
       if (cancelled) return;
 
-      const cols = 76;
-      const rows = 88;
+      const cols = 78;
+      const rows = 90;
       const off = document.createElement("canvas");
       off.width = cols;
       off.height = rows;
@@ -122,7 +139,7 @@ function LivingPortraitReveal({ src, replayKey }) {
         const data = octx.getImageData(0, 0, cols, rows).data;
         pixelSamplingOk = true;
 
-        // ছবির বর্ডার থেকে ব্যাকগ্রাউন্ডের গড় রঙ বের করা
+        // বর্ডার পিক্সেল থেকে ব্যাকগ্রাউন্ডের গড় রঙ বের করা
         let bgR = 0,
           bgG = 0,
           bgB = 0,
@@ -146,32 +163,59 @@ function LivingPortraitReveal({ src, replayKey }) {
         const cellW = w / cols;
         const cellH = h / rows;
 
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            const idx = (r * cols + c) * 4;
+        // লোকাল কনট্রাস্ট বের করা যাতে সাদা/ধূসর ফ্ল্যাট ব্যাকগ্রাউন্ড বাদ পড়ে আর ডিটেইলড ক্যারেক্টার থাকে
+        const lumaGrid = new Float32Array(cols * rows);
+        for (let i = 0; i < cols * rows; i++) {
+          const rIdx = i * 4;
+          lumaGrid[i] =
+            (data[rIdx] * 0.299 + data[rIdx + 1] * 0.587 + data[rIdx + 2] * 0.114) / 255;
+        }
+
+        for (let r = 1; r < rows - 1; r++) {
+          for (let c = 1; c < cols - 1; c++) {
+            const i = r * cols + c;
+            const idx = i * 4;
             const red = data[idx];
             const green = data[idx + 1];
             const blue = data[idx + 2];
             const alpha = data[idx + 3];
-            if (alpha < 40) continue;
+            if (alpha < 45) continue;
 
             const nx = c / cols;
             const ny = r / rows;
+            const luma = lumaGrid[i];
 
-            // রঙের পার্থক্য ও স্যাচুরেশন/ডার্কনেস দিয়ে ব্যাকগ্রাউন্ড বাদ দিয়ে ক্যারেক্টার রাখা
-            const diffFromBg = Math.hypot(red - bgR, green - bgG, blue - bgB);
             const maxCh = Math.max(red, green, blue);
             const minCh = Math.min(red, green, blue);
             const saturation = maxCh > 0 ? (maxCh - minCh) / maxCh : 0;
-            const luma = (red * 0.299 + green * 0.587 + blue * 0.114) / 255;
+            const diffFromBg = Math.hypot(red - bgR, green - bgG, blue - bgB);
 
-            // ওপরের-বামের ফাঁকা জায়গা ও হালকা ধূসর-সাদা ব্যাকগ্রাউন্ড বাদ দেওয়া
-            const isLightNeutralBg = diffFromBg < 36 && saturation < 0.22 && luma > 0.45;
-            const isTopLeftEmpty = ny < 0.34 && nx < 0.36 && saturation < 0.25;
-            const isBottomLeftEmpty = ny > 0.78 && nx < 0.22 && saturation < 0.25;
+            const localDiff =
+              Math.abs(luma - lumaGrid[i - 1]) +
+              Math.abs(luma - lumaGrid[i + 1]) +
+              Math.abs(luma - lumaGrid[i - cols]) +
+              Math.abs(luma - lumaGrid[i + cols]);
 
-            if (isLightNeutralBg || isTopLeftEmpty || isBottomLeftEmpty) continue;
-            if (diffFromBg < 20 && saturation < 0.18) continue;
+            // সাদা/হালকা ধূসর ফ্ল্যাট ব্যাকগ্রাউন্ড রিমুভ করার কড়া ফিল্টার
+            const isFlatBrightBg = luma > 0.56 && saturation < 0.24 && localDiff < 0.24;
+            const isNeutralWallBg = saturation < 0.18 && diffFromBg < 44 && localDiff < 0.22;
+            const isLeftMarginBg = nx < 0.24 && saturation < 0.28;
+            const isTopRightMarginBg = ny < 0.42 && nx > 0.74 && saturation < 0.25;
+            const isBottomLeftMarginBg = ny > 0.72 && nx < 0.32 && saturation < 0.28;
+
+            if (
+              isFlatBrightBg ||
+              isNeutralWallBg ||
+              isLeftMarginBg ||
+              isTopRightMarginBg ||
+              isBottomLeftMarginBg
+            ) {
+              continue;
+            }
+
+            // শুধু ক্যারেক্টার জোন বা স্পষ্ট রঙিন/ডার্ক ক্যারেক্টার পিক্সেল
+            const hasColorOrDetail = saturation >= 0.18 || localDiff >= 0.18 || luma < 0.48;
+            if (!hasColorOrDetail) continue;
 
             const bx = (c + 0.5) * cellW;
             const by = (r + 0.5) * cellH;
@@ -179,15 +223,15 @@ function LivingPortraitReveal({ src, replayKey }) {
             cells.push({
               bx,
               by,
-              ox: (Math.random() - 0.5) * 42,
-              oy: (Math.random() - 0.5) * 42,
+              ox: (Math.random() - 0.5) * 38,
+              oy: (Math.random() - 0.5) * 38,
               red,
               green,
               blue,
               luma,
               phase: Math.random() * Math.PI * 2,
-              delay: Math.min(2.1, ny * 1.1 + Math.abs(nx - 0.52) * 0.55 + Math.random() * 0.6),
-              dur: 1.0 + Math.random() * 0.65,
+              delay: Math.min(2.0, ny * 1.05 + Math.abs(nx - 0.52) * 0.5 + Math.random() * 0.55),
+              dur: 0.95 + Math.random() * 0.6,
             });
           }
         }
@@ -198,22 +242,22 @@ function LivingPortraitReveal({ src, replayKey }) {
       if (!pixelSamplingOk || cells.length === 0) {
         const cellW = w / cols;
         const cellH = h / rows;
-        for (let r = 8; r < rows - 6; r++) {
-          for (let c = 18; c < cols - 8; c++) {
+        for (let r = 10; r < rows - 5; r++) {
+          for (let c = 22; c < cols - 10; c++) {
             const bx = (c + 0.5) * cellW;
             const by = (r + 0.5) * cellH;
             cells.push({
               bx,
               by,
-              ox: (Math.random() - 0.5) * 32,
-              oy: (Math.random() - 0.5) * 32,
+              ox: (Math.random() - 0.5) * 28,
+              oy: (Math.random() - 0.5) * 28,
               red: 235,
               green: 195,
               blue: 175,
               luma: 0.75,
               phase: Math.random() * Math.PI * 2,
-              delay: Math.min(2.0, (r / rows) * 1.1 + Math.random() * 0.5),
-              dur: 1.0 + Math.random() * 0.6,
+              delay: Math.min(1.9, (r / rows) * 1.0 + Math.random() * 0.5),
+              dur: 0.95 + Math.random() * 0.55,
             });
           }
         }
@@ -222,13 +266,12 @@ function LivingPortraitReveal({ src, replayKey }) {
       const t0 = performance.now();
       const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
       const cellW = w / cols;
-      const dotMaxR = Math.min(cellW * 0.56, 3.2);
+      const dotMaxR = Math.min(cellW * 0.55, 3.1);
 
       const renderFrame = (now) => {
         if (cancelled) return;
         const elapsed = (now - t0) / 1000;
 
-        // একদম পিওর ব্ল্যাক ব্যাকগ্রাউন্ড
         ctx.fillStyle = "#000000";
         ctx.fillRect(0, 0, w, h);
 
@@ -242,8 +285,8 @@ function LivingPortraitReveal({ src, replayKey }) {
           const t = Math.min(1, p);
           const e = easeOutCubic(t);
 
-          const breathX = Math.sin(now * 0.0022 + cell.phase) * (0.45 + (1 - t) * 2.0);
-          const breathY = Math.cos(now * 0.0019 + cell.phase) * (0.45 + (1 - t) * 2.0);
+          const breathX = Math.sin(now * 0.0022 + cell.phase) * (0.45 + (1 - t) * 1.8);
+          const breathY = Math.cos(now * 0.0019 + cell.phase) * (0.45 + (1 - t) * 1.8);
 
           let x = cell.bx + cell.ox * (1 - e) + breathX;
           let y = cell.by + cell.oy * (1 - e) + breathY;
@@ -252,15 +295,15 @@ function LivingPortraitReveal({ src, replayKey }) {
             const dx = x - ptr.x;
             const dy = y - ptr.y;
             const dist = Math.hypot(dx, dy);
-            if (dist < 56 && dist > 0.1) {
-              const push = ((56 - dist) / 56) * 7;
+            if (dist < 54 && dist > 0.1) {
+              const push = ((54 - dist) / 54) * 7;
               x += (dx / dist) * push;
               y += (dy / dist) * push;
             }
           }
 
           const shimmer = 0.86 + 0.14 * Math.sin(now * 0.005 + cell.phase);
-          const dotR = Math.max(1.15, Math.min(dotMaxR, (1.15 + cell.luma * 2.1) * shimmer));
+          const dotR = Math.max(1.15, Math.min(dotMaxR, (1.15 + cell.luma * 2.0) * shimmer));
 
           const settle = Math.min(1, Math.max(0, (t - 0.25) / 0.75));
           const rCol = Math.round(242 + (cell.red - 242) * settle);
@@ -317,7 +360,7 @@ function LivingPortraitReveal({ src, replayKey }) {
         aspectRatio: "360 / 420",
         borderRadius: "14px",
         background: "#000000",
-        boxShadow: "0 12px 30px rgba(0, 0, 0, 0.7)",
+        boxShadow: "0 12px 30px rgba(0, 0, 0, 0.75)",
         display: "block",
         margin: "0 auto",
         touchAction: "none",
@@ -326,26 +369,28 @@ function LivingPortraitReveal({ src, replayKey }) {
   );
 }
 
-// রেফারেন্স ছবির স্টাইলে রিয়েলিস্টিক কেক + মোমবাতি + ধোঁয়া ক্যানভাসে আঁকার ফাংশন
+// কেক + মোমবাতি + একাধিক কাটা টুকরো (ক্যান্ডেলসহ) ক্যানভাসে আঁকার ফাংশন
 function drawRealisticCakeScene(
   ctx,
   width,
   height,
   candles,
   timeMs,
-  cutLine,
-  cutPiece
+  activeStroke,
+  cutSlices,
+  draggingSliceId
 ) {
   ctx.clearRect(0, 0, width, height);
 
   const cx = width * 0.5;
-  const baseY = height * 0.78;
+  const baseY = height * 0.79;
   const cakeW = Math.min(width * 0.68, 250);
-  const cakeH = 126;
+  const cakeH = 122;
   const rxTop = cakeW * 0.5;
   const ryTop = cakeW * 0.165;
   const topY = baseY - cakeH;
 
+  // প্লেট ও শ্যাডো
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(cx, baseY + 12, rxTop + 26, ryTop + 12, 0, 0, Math.PI * 2);
@@ -364,6 +409,99 @@ function drawRealisticCakeScene(
   ctx.strokeStyle = "rgba(150, 130, 115, 0.35)";
   ctx.stroke();
   ctx.restore();
+
+  const drawSingleCandle = (targetCtx, c, idx, ox = 0, oy = 0) => {
+    const mx = width * c.x + ox;
+    const myTop = topY - c.h + 10 + oy;
+    const myBot = topY + 6 + oy;
+
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.ellipse(mx + 2, myBot + 1, 4, 2, 0, 0, Math.PI * 2);
+    targetCtx.fillStyle = "rgba(0,0,0,0.18)";
+    targetCtx.fill();
+
+    targetCtx.beginPath();
+    targetCtx.roundRect(mx - 3.2, myTop, 6.4, myBot - myTop, 2);
+    targetCtx.fillStyle = "#fff9f2";
+    targetCtx.fill();
+    targetCtx.lineWidth = 0.8;
+    targetCtx.strokeStyle = "#e5989b";
+    targetCtx.stroke();
+
+    targetCtx.strokeStyle = "#f2849e";
+    targetCtx.lineWidth = 1.6;
+    for (let sy = myTop + 6; sy < myBot - 2; sy += 8) {
+      targetCtx.beginPath();
+      targetCtx.moveTo(mx - 3, sy);
+      targetCtx.lineTo(mx + 3, sy + 3);
+      targetCtx.stroke();
+    }
+
+    targetCtx.beginPath();
+    targetCtx.moveTo(mx, myTop);
+    targetCtx.lineTo(mx, myTop - 5);
+    targetCtx.strokeStyle = "#2b2d42";
+    targetCtx.lineWidth = 1.4;
+    targetCtx.stroke();
+
+    if (c.lit) {
+      const flicker = Math.sin(timeMs * 0.022 + idx * 1.7) * 2.2;
+      const scaleY = 1 + Math.cos(timeMs * 0.019 + idx) * 0.1;
+
+      const glow = targetCtx.createRadialGradient(
+        mx,
+        myTop - 13,
+        1,
+        mx,
+        myTop - 13,
+        18
+      );
+      glow.addColorStop(0, "rgba(255, 214, 102, 0.65)");
+      glow.addColorStop(1, "rgba(255, 159, 28, 0)");
+      targetCtx.fillStyle = glow;
+      targetCtx.beginPath();
+      targetCtx.arc(mx, myTop - 13, 18, 0, Math.PI * 2);
+      targetCtx.fill();
+
+      targetCtx.save();
+      targetCtx.translate(mx, myTop - 5);
+      targetCtx.rotate((flicker * Math.PI) / 180);
+      targetCtx.scale(1, scaleY);
+      const flameGrad = targetCtx.createLinearGradient(0, 0, 0, -20);
+      flameGrad.addColorStop(0, "#ff9f1c");
+      flameGrad.addColorStop(0.55, "#ffd166");
+      flameGrad.addColorStop(1, "#fff8d6");
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, 0);
+      targetCtx.bezierCurveTo(6.5, -3, 5.5, -13, 0, -20);
+      targetCtx.bezierCurveTo(-5.5, -13, -6.5, -3, 0, 0);
+      targetCtx.fillStyle = flameGrad;
+      targetCtx.fill();
+      targetCtx.restore();
+    }
+
+    if (!c.lit && c.smokeStart) {
+      const elapsed = (timeMs - c.smokeStart) / 1000;
+      if (elapsed >= 0 && elapsed < 2.2) {
+        for (let p = 0; p < 4; p++) {
+          const pAge = elapsed - p * 0.18;
+          if (pAge > 0 && pAge < 1.6) {
+            const alpha = Math.max(0, (1 - pAge / 1.6) * 0.55);
+            const sx = mx + Math.sin(pAge * 4 + p) * 7;
+            const sy = myTop - 7 - pAge * 36;
+            const sr = 2.5 + pAge * 6;
+            targetCtx.beginPath();
+            targetCtx.arc(sx, sy, sr, 0, Math.PI * 2);
+            targetCtx.fillStyle = `rgba(165, 165, 175, ${alpha})`;
+            targetCtx.fill();
+          }
+        }
+      }
+    }
+
+    targetCtx.restore();
+  };
 
   const drawCakeCylinder = (targetCtx) => {
     const bodyGrad = targetCtx.createLinearGradient(cx - rxTop, 0, cx + rxTop, 0);
@@ -387,18 +525,18 @@ function drawRealisticCakeScene(
     targetCtx.fillStyle = "#9b182e";
     targetCtx.textAlign = "center";
     targetCtx.font = "italic bold 19px Georgia, serif";
-    targetCtx.fillText("Happy", cx, topY + 52);
-    targetCtx.fillText("Birthday", cx, topY + 72);
+    targetCtx.fillText("Happy", cx, topY + 50);
+    targetCtx.fillText("Birthday", cx, topY + 70);
     targetCtx.font = "bold 16px Georgia, serif";
-    targetCtx.fillText("♡", cx, topY + 91);
+    targetCtx.fillText("♡", cx, topY + 89);
 
     const hearts = [
-      [cx - 66, topY + 34, 9],
-      [cx - 52, topY + 62, 8],
-      [cx - 74, topY + 86, 9],
-      [cx + 62, topY + 38, 9],
-      [cx + 76, topY + 66, 8],
-      [cx + 56, topY + 90, 9],
+      [cx - 66, topY + 33, 9],
+      [cx - 52, topY + 60, 8],
+      [cx - 74, topY + 84, 9],
+      [cx + 62, topY + 37, 9],
+      [cx + 76, topY + 64, 8],
+      [cx + 56, topY + 88, 9],
     ];
     hearts.forEach(([hx, hy, sz]) => {
       targetCtx.fillStyle = "#c9183a";
@@ -407,12 +545,12 @@ function drawRealisticCakeScene(
     });
 
     const pearls = [
-      [cx - 42, topY + 42],
-      [cx - 78, topY + 56],
-      [cx - 34, topY + 94],
-      [cx + 44, topY + 46],
-      [cx + 72, topY + 92],
-      [cx + 36, topY + 102],
+      [cx - 42, topY + 41],
+      [cx - 78, topY + 55],
+      [cx - 34, topY + 92],
+      [cx + 44, topY + 45],
+      [cx + 72, topY + 90],
+      [cx + 36, topY + 100],
     ];
     pearls.forEach(([px, py]) => {
       targetCtx.beginPath();
@@ -490,154 +628,109 @@ function drawRealisticCakeScene(
     });
   };
 
-  if (!cutPiece) {
-    drawCakeCylinder(ctx);
+  // মূল কেকের বাকি অংশ (যেগুলো detached স্লাইস হিসেবে আলাদা হয়েছে সেগুলো বাদে)
+  const detachedSlices = cutSlices.filter((s) => s.detached);
 
-    if (cutLine && cutLine.p1 && cutLine.p2) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(cutLine.p1.x, cutLine.p1.y);
-      ctx.lineTo(cutLine.p2.x, cutLine.p2.y);
-      ctx.strokeStyle = "#c9184a";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([6, 4]);
-      ctx.stroke();
-      ctx.restore();
-    }
-  } else {
-    ctx.save();
+  ctx.save();
+  if (detachedSlices.length > 0) {
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
-    ctx.moveTo(cutPiece.poly[0].x, cutPiece.poly[0].y);
-    for (let i = 1; i < cutPiece.poly.length; i++) {
-      ctx.lineTo(cutPiece.poly[i].x, cutPiece.poly[i].y);
-    }
-    ctx.closePath();
+    detachedSlices.forEach((sl) => {
+      if (sl.poly.length >= 3) {
+        ctx.moveTo(sl.poly[0].x, sl.poly[0].y);
+        for (let i = 1; i < sl.poly.length; i++) {
+          ctx.lineTo(sl.poly[i].x, sl.poly[i].y);
+        }
+        ctx.closePath();
+      }
+    });
     ctx.clip("evenodd");
-    drawCakeCylinder(ctx);
-    ctx.restore();
+  }
+  drawCakeCylinder(ctx);
 
+  // মূল কেকের সাথে থাকা ক্যান্ডেলগুলো
+  candles.forEach((c, idx) => {
+    const mx = width * c.x;
+    const flameY = topY - c.h + 2;
+    const insideAnyDetached = detachedSlices.some((sl) =>
+      isPointInPoly({ x: mx, y: flameY + 12 }, sl.poly)
+    );
+    if (!insideAnyDetached) {
+      drawSingleCandle(ctx, c, idx, 0, 0);
+    }
+  });
+  ctx.restore();
+
+  // আলাদা হয়ে যাওয়া প্রতিটি স্লাইস ও তার ভেতরের ক্যান্ডেল
+  detachedSlices.forEach((sl) => {
     ctx.save();
-    ctx.translate(cutPiece.offsetX, cutPiece.offsetY);
+    ctx.translate(sl.offsetX, sl.offsetY);
+
+    if (draggingSliceId === sl.id) {
+      ctx.shadowColor = "rgba(65, 25, 18, 0.35)";
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 6;
+    }
+
     ctx.beginPath();
-    ctx.moveTo(cutPiece.poly[0].x, cutPiece.poly[0].y);
-    for (let i = 1; i < cutPiece.poly.length; i++) {
-      ctx.lineTo(cutPiece.poly[i].x, cutPiece.poly[i].y);
+    ctx.moveTo(sl.poly[0].x, sl.poly[0].y);
+    for (let i = 1; i < sl.poly.length; i++) {
+      ctx.lineTo(sl.poly[i].x, sl.poly[i].y);
     }
     ctx.closePath();
+
     ctx.save();
     ctx.clip();
     drawCakeCylinder(ctx);
-    ctx.strokeStyle = "rgba(110, 40, 25, 0.55)";
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "rgba(155, 24, 46, 0.65)";
+    ctx.lineWidth = 2.2;
     ctx.stroke();
     ctx.restore();
-    ctx.restore();
-  }
 
-  candles.forEach((c, idx) => {
-    const mx = width * c.x;
-    const myTop = topY - c.h + 10;
-    const myBot = topY + 6;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(mx + 2, myBot + 1, 4, 2, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.roundRect(mx - 3.2, myTop, 6.4, myBot - myTop, 2);
-    ctx.fillStyle = "#fff9f2";
-    ctx.fill();
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = "#e5989b";
-    ctx.stroke();
-
-    ctx.strokeStyle = "#f2849e";
-    ctx.lineWidth = 1.6;
-    for (let sy = myTop + 6; sy < myBot - 2; sy += 8) {
-      ctx.beginPath();
-      ctx.moveTo(mx - 3, sy);
-      ctx.lineTo(mx + 3, sy + 3);
-      ctx.stroke();
-    }
-
-    ctx.beginPath();
-    ctx.moveTo(mx, myTop);
-    ctx.lineTo(mx, myTop - 5);
-    ctx.strokeStyle = "#2b2d42";
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-
-    if (c.lit) {
-      const flicker = Math.sin(timeMs * 0.022 + idx * 1.7) * 2.2;
-      const scaleY = 1 + Math.cos(timeMs * 0.019 + idx) * 0.1;
-
-      const glow = ctx.createRadialGradient(
-        mx,
-        myTop - 13,
-        1,
-        mx,
-        myTop - 13,
-        18
-      );
-      glow.addColorStop(0, "rgba(255, 214, 102, 0.65)");
-      glow.addColorStop(1, "rgba(255, 159, 28, 0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(mx, myTop - 13, 18, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.save();
-      ctx.translate(mx, myTop - 5);
-      ctx.rotate((flicker * Math.PI) / 180);
-      ctx.scale(1, scaleY);
-      const flameGrad = ctx.createLinearGradient(0, 0, 0, -20);
-      flameGrad.addColorStop(0, "#ff9f1c");
-      flameGrad.addColorStop(0.55, "#ffd166");
-      flameGrad.addColorStop(1, "#fff8d6");
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(6.5, -3, 5.5, -13, 0, -20);
-      ctx.bezierCurveTo(-5.5, -13, -6.5, -3, 0, 0);
-      ctx.fillStyle = flameGrad;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    if (!c.lit && c.smokeStart) {
-      const elapsed = (timeMs - c.smokeStart) / 1000;
-      if (elapsed >= 0 && elapsed < 2.2) {
-        for (let p = 0; p < 4; p++) {
-          const pAge = elapsed - p * 0.18;
-          if (pAge > 0 && pAge < 1.6) {
-            const alpha = Math.max(0, (1 - pAge / 1.6) * 0.55);
-            const sx = mx + Math.sin(pAge * 4 + p) * 7;
-            const sy = myTop - 7 - pAge * 36;
-            const sr = 2.5 + pAge * 6;
-            ctx.beginPath();
-            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(165, 165, 175, ${alpha})`;
-            ctx.fill();
-          }
-        }
+    // এই স্লাইসের ওপর থাকা ক্যান্ডেলগুলো স্লাইসের সাথেই সরবে
+    candles.forEach((c, idx) => {
+      const mx = width * c.x;
+      const flameY = topY - c.h + 2;
+      if (isPointInPoly({ x: mx, y: flameY + 12 }, sl.poly)) {
+        drawSingleCandle(ctx, c, idx, 0, 0);
       }
-    }
+    });
 
     ctx.restore();
   });
+
+  // কাটার রেখা বা লুপ প্রিভিউ আঁকা
+  if (activeStroke && activeStroke.length > 1) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(activeStroke[0].x, activeStroke[0].y);
+    for (let i = 1; i < activeStroke.length; i++) {
+      ctx.lineTo(activeStroke[i].x, activeStroke[i].y);
+    }
+    ctx.strokeStyle = "#c9184a";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 export default function Celebration({ onComplete, onNext }) {
-  const [phase, setPhase] = useState("wish");
+  const [phase, setPhase] = useState("wish"); // 'wish' -> 'cut' -> 'done'
+  const [interactionMode, setInteractionMode] = useState("cut"); // 'cut' | 'move'
   const [candles, setCandles] = useState(
     CANDLE_SPECS.map((c) => ({ ...c, lit: true, smokeStart: null }))
   );
 
-  const [cutLine, setCutLine] = useState(null);
-  const [cutPiece, setCutPiece] = useState(null);
-  const [draggingPiece, setDraggingPiece] = useState(false);
+  // pendingCutLines: একক সোজা/মাঝখানের কাট (আলাদা হয় না যতক্ষণ না দ্বিতীয় কাট/লুপ দিয়ে ঘেরা হয়)
+  // cutSlices: [{ id, poly, offsetX, offsetY, detached }]
+  const [pendingLines, setPendingLines] = useState([]);
+  const [activeStroke, setActiveStroke] = useState(null);
+  const [cutSlices, setCutSlices] = useState([]);
+  const [draggingSliceId, setDraggingSliceId] = useState(null);
+  const [statusHint, setStatusHint] = useState(
+    "Draw a circle/loop around a piece, or cut across twice to detach a slice!"
+  );
 
   const [openedIds, setOpenedIds] = useState([]);
   const [selectedGift, setSelectedGift] = useState(null);
@@ -645,8 +738,8 @@ export default function Celebration({ onComplete, onNext }) {
   const [particles, setParticles] = useState([]);
 
   const canvasRef = useRef(null);
-  const dragStartRef = useRef(null);
-  const pieceDragStartRef = useRef(null);
+  const strokeRef = useRef([]);
+  const sliceDragOffsetRef = useRef({ x: 0, y: 0 });
 
   const spawnCelebration = useCallback(() => {
     const palette = ["#ff4d8d", "#ffd166", "#c9184a", "#ffffff", "#ff8fab", "#a8dadc"];
@@ -685,8 +778,9 @@ export default function Celebration({ onComplete, onNext }) {
           rect.height,
           candles,
           now,
-          cutLine,
-          cutPiece
+          activeStroke,
+          cutSlices,
+          draggingSliceId
         );
         ctx.restore();
       }
@@ -694,7 +788,7 @@ export default function Celebration({ onComplete, onNext }) {
     };
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [candles, cutLine, cutPiece]);
+  }, [candles, activeStroke, cutSlices, draggingSliceId]);
 
   const getCanvasPoint = (e) => {
     const canvas = canvasRef.current;
@@ -714,7 +808,7 @@ export default function Celebration({ onComplete, onNext }) {
     const canvas = canvasRef.current;
     if (!pt || !canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const topY = rect.height * 0.78 - 126;
+    const topY = rect.height * 0.79 - 122;
 
     for (const c of candles) {
       if (!c.lit) continue;
@@ -737,96 +831,185 @@ export default function Celebration({ onComplete, onNext }) {
     }
   };
 
-  const buildCutPolygon = (p1, p2, rect) => {
-    const cx = rect.width * 0.5;
-    const baseY = rect.height * 0.78;
-    const cakeW = Math.min(rect.width * 0.68, 250);
-    const cakeH = 126;
-    const topY = baseY - cakeH;
-    const leftEdge = cx - cakeW * 0.5;
-    const rightEdge = cx + cakeW * 0.5;
+  // ফ্রি-হ্যান্ড স্ট্রোক থেকে গোল/লুপ বা দুটি কাটের মধ্যবর্তী অংশ পলিগন হিসেবে তৈরি করা
+  const buildSliceFromStroke = (pts, prevLines) => {
+    if (!pts || pts.length < 2) return null;
+    const start = pts[0];
+    const end = pts[pts.length - 1];
+    const closeDist = Math.hypot(end.x - start.x, end.y - start.y);
 
-    const dx = p2.x - p1.x;
-    const dy = p2.y - p1.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = (-dy / len) * 34;
-    const ny = (dx / len) * 34;
+    // ১) গোল করে ঘুরিয়ে কাটলে (শুরু ও শেষ কাছাকাছি এলে) সেই গোল অংশই আলাদা হবে
+    if (pts.length >= 8 && closeDist < 48) {
+      const cxPoly = pts.reduce((acc, p) => acc + p.x, 0) / pts.length;
+      const cyPoly = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
+      const dx = cxPoly - widthCenterFallback();
+      return {
+        poly: pts,
+        offsetX: dx >= 0 ? 18 : -18,
+        offsetY: 10,
+        detached: true,
+      };
+    }
 
-    const startX = Math.max(leftEdge, Math.min(rightEdge, p1.x));
-    const startY = Math.max(topY - 12, Math.min(baseY + 12, p1.y));
-    const endX = Math.max(leftEdge, Math.min(rightEdge, p2.x));
-    const endY = Math.max(topY - 12, Math.min(baseY + 12, p2.y));
+    // ২) মাঝখান দিয়ে একবার সোজা/বক্র কাটলে সাথে সাথে আলাদা হবে না; আরেকটি কাট দিলে ২ কাটের মাঝের অংশ আলাদা হবে
+    const nextLines = [...prevLines, { start, end, pts }];
+    if (nextLines.length >= 2) {
+      const l1 = nextLines[nextLines.length - 2];
+      const l2 = nextLines[nextLines.length - 1];
+      const poly = [l1.start, l1.end, l2.end, l2.start];
+      const mid1X = (l1.start.x + l1.end.x) * 0.5;
+      const mid2X = (l2.start.x + l2.end.x) * 0.5;
+      const mid1Y = (l1.start.y + l1.end.y) * 0.5;
+      const mid2Y = (l2.start.y + l2.end.y) * 0.5;
+      const vx = mid2X - mid1X;
+      const vy = mid2Y - mid1Y;
+      const vLen = Math.hypot(vx, vy) || 1;
 
-    const poly = [
-      { x: startX, y: startY },
-      { x: endX, y: endY },
-      { x: endX + nx, y: endY + ny },
-      { x: startX + nx, y: startY + ny },
-    ];
+      return {
+        slice: {
+          poly,
+          offsetX: (vx / vLen) * 18,
+          offsetY: (vy / vLen) * 18 + 6,
+          detached: true,
+        },
+        updatedLines: [],
+      };
+    }
 
     return {
-      poly,
-      offsetX: (nx / 34) * 20,
-      offsetY: (ny / 34) * 20,
+      slice: null,
+      updatedLines: nextLines,
     };
   };
 
+  const widthCenterFallback = () => {
+    if (!canvasRef.current) return 150;
+    return canvasRef.current.getBoundingClientRect().width * 0.5;
+  };
+
+  const findHitDetachedSlice = (pt) => {
+    for (let i = cutSlices.length - 1; i >= 0; i--) {
+      const s = cutSlices[i];
+      if (!s.detached) continue;
+      const shiftedPoly = s.poly.map((p) => ({
+        x: p.x + s.offsetX,
+        y: p.y + s.offsetY,
+      }));
+      if (isPointInPoly(pt, shiftedPoly)) {
+        return s;
+      }
+    }
+    return null;
+  };
+
   const handlePointerDown = (e) => {
+    if (phase === "wish") return;
     const pt = getCanvasPoint(e);
     if (!pt) return;
 
-    if (cutPiece) {
-      pieceDragStartRef.current = {
-        x: pt.x - cutPiece.offsetX,
-        y: pt.y - cutPiece.offsetY,
-      };
-      setDraggingPiece(true);
-      return;
+    // Move মোডে থাকলে অথবা কাটা টুকরোয় ক্লিক করলে টুকরো সরানো যাবে
+    if (interactionMode === "move") {
+      const hit = findHitDetachedSlice(pt);
+      if (hit) {
+        sliceDragOffsetRef.current = {
+          x: pt.x - hit.offsetX,
+          y: pt.y - hit.offsetY,
+        };
+        setDraggingSliceId(hit.id);
+        return;
+      }
     }
 
-    if (phase !== "cut") return;
-    dragStartRef.current = pt;
-    setCutLine({ p1: pt, p2: pt });
+    if (interactionMode === "cut") {
+      strokeRef.current = [pt];
+      setActiveStroke([pt]);
+    }
   };
 
   const handlePointerMove = (e) => {
     const pt = getCanvasPoint(e);
     if (!pt) return;
 
-    if (draggingPiece && cutPiece && pieceDragStartRef.current) {
-      setCutPiece({
-        ...cutPiece,
-        offsetX: pt.x - pieceDragStartRef.current.x,
-        offsetY: pt.y - pieceDragStartRef.current.y,
-      });
+    if (draggingSliceId !== null) {
+      setCutSlices((prev) =>
+        prev.map((s) =>
+          s.id === draggingSliceId
+            ? {
+                ...s,
+                offsetX: pt.x - sliceDragOffsetRef.current.x,
+                offsetY: pt.y - sliceDragOffsetRef.current.y,
+              }
+            : s
+        )
+      );
       return;
     }
 
-    if (phase !== "cut" || !dragStartRef.current) return;
-    setCutLine({ p1: dragStartRef.current, p2: pt });
+    if (interactionMode === "cut" && strokeRef.current.length > 0) {
+      const last = strokeRef.current[strokeRef.current.length - 1];
+      if (Math.hypot(pt.x - last.x, pt.y - last.y) > 4) {
+        const nextStroke = [...strokeRef.current, pt];
+        strokeRef.current = nextStroke;
+        setActiveStroke(nextStroke);
+      }
+    }
   };
 
   const handlePointerUp = () => {
-    if (draggingPiece) {
-      setDraggingPiece(false);
-      pieceDragStartRef.current = null;
+    if (draggingSliceId !== null) {
+      setDraggingSliceId(null);
       return;
     }
 
-    if (phase === "cut" && cutLine && canvasRef.current) {
-      const dist = Math.hypot(cutLine.p2.x - cutLine.p1.x, cutLine.p2.y - cutLine.p1.y);
-      if (dist > 24) {
-        const rect = canvasRef.current.getBoundingClientRect();
-        const piece = buildCutPolygon(cutLine.p1, cutLine.p2, rect);
-        setCutPiece(piece);
-        setCutLine(null);
-        setPhase("done");
-        spawnCelebration();
-      } else {
-        setCutLine(null);
+    if (interactionMode === "cut" && strokeRef.current.length > 1) {
+      const pts = strokeRef.current;
+      strokeRef.current = [];
+      setActiveStroke(null);
+
+      const totalLen = pts.reduce((acc, p, idx) => {
+        if (idx === 0) return 0;
+        return acc + Math.hypot(p.x - pts[idx - 1].x, p.y - pts[idx - 1].y);
+      }, 0);
+
+      if (totalLen > 24) {
+        const result = buildSliceFromStroke(pts, pendingLines);
+        if (result) {
+          if (result.detached && result.poly) {
+            const newId = Date.now() + Math.random();
+            setCutSlices((prev) => [...prev, { ...result.slice, id: newId }]);
+            setPendingLines([]);
+            setPhase("done");
+            setInteractionMode("move");
+            setStatusHint("Piece cut! Drag the cut piece anywhere or switch to Cut again.");
+            spawnCelebration();
+          } else if (result.slice) {
+            const newId = Date.now() + Math.random();
+            setCutSlices((prev) => [...prev, { ...result.slice, id: newId }]);
+            setPendingLines(result.updatedLines);
+            setPhase("done");
+            setInteractionMode("move");
+            setStatusHint("Slice detached! Drag it anywhere or cut another piece.");
+            spawnCelebration();
+          } else {
+            setPendingLines(result.updatedLines);
+            setStatusHint(
+              "First cut marked! Make another cut across to separate that section, or loop around a piece."
+            );
+          }
+        }
       }
     }
-    dragStartRef.current = null;
+  };
+
+  const handleResetCake = () => {
+    setCandles(CANDLE_SPECS.map((c) => ({ ...c, lit: true, smokeStart: null })));
+    setCutSlices([]);
+    setPendingLines([]);
+    setActiveStroke(null);
+    setDraggingSliceId(null);
+    setPhase("wish");
+    setInteractionMode("cut");
+    setStatusHint("Tap the flame on each candle to blow it out.");
   };
 
   const handleGiftClick = (gift) => {
@@ -911,7 +1094,7 @@ export default function Celebration({ onComplete, onNext }) {
           position: relative;
           z-index: 15;
           text-align: center;
-          max-width: 540px;
+          max-width: 580px;
           margin: 2px auto 6px;
         }
 
@@ -925,12 +1108,37 @@ export default function Celebration({ onComplete, onNext }) {
         .guide-sub-text {
           margin: 0 auto;
           display: inline-block;
-          font-size: clamp(0.84rem, 2.3vw, 0.96rem);
+          font-size: clamp(0.82rem, 2.2vw, 0.94rem);
           color: #492b23;
-          background: rgba(255, 250, 245, 0.86);
+          background: rgba(255, 250, 245, 0.88);
           padding: 4px 14px;
           border-radius: 999px;
           border: 1px solid rgba(155, 36, 52, 0.25);
+        }
+
+        .cake-tool-row {
+          margin-top: 8px;
+          display: flex;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .cake-tool-btn {
+          border: 1px solid rgba(107, 25, 36, 0.35);
+          background: rgba(255, 252, 248, 0.9);
+          color: #5c1622;
+          padding: 4px 12px;
+          border-radius: 999px;
+          font-size: 0.78rem;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .cake-tool-btn.active {
+          background: #9b182e;
+          color: #ffffff;
+          border-color: #9b182e;
         }
 
         .center-table-area {
@@ -1064,12 +1272,12 @@ export default function Celebration({ onComplete, onNext }) {
         .cake-canvas-holder {
           position: relative;
           width: 100%;
-          height: 255px;
+          height: 265px;
           display: flex;
           align-items: center;
           justify-content: center;
           touch-action: none;
-          cursor: ${cutPiece ? "grab" : phase === "cut" ? "crosshair" : "pointer"};
+          cursor: ${interactionMode === "move" ? "grab" : "crosshair"};
         }
 
         .cake-canvas-el {
@@ -1290,28 +1498,46 @@ export default function Celebration({ onComplete, onNext }) {
           <>
             <h2 className="guide-main-title">Make a Wish! ✨</h2>
             <p className="guide-sub-text">
-              Tap the flame on each candle to blow it out.
+              Tap the flame on each candle to blow it out (or use Cut/Move anytime).
             </p>
           </>
         )}
 
-        {phase === "cut" && (
+        {phase !== "wish" && (
           <>
-            <h2 className="guide-main-title">Swipe to Cut the Cake! 🔪</h2>
-            <p className="guide-sub-text">
-              Drag your finger/cursor inside box to slice...
-            </p>
+            <h2 className="guide-main-title">
+              {phase === "done" ? "Happy Birthday! 🎉❄️" : "Slice & Shape the Cake! 🔪"}
+            </h2>
+            <p className="guide-sub-text">{statusHint}</p>
           </>
         )}
 
-        {phase === "done" && (
-          <>
-            <h2 className="guide-main-title">Happy Birthday! 🎉❄️</h2>
-            <p className="guide-sub-text">
-              Drag the cut piece anywhere or tap any gift box to open!
-            </p>
-          </>
-        )}
+        <div className="cake-tool-row">
+          <button
+            type="button"
+            className={`cake-tool-btn ${interactionMode === "cut" ? "active" : ""}`}
+            onClick={() => {
+              setInteractionMode("cut");
+              if (phase === "wish") setPhase("cut");
+            }}
+          >
+            🔪 Cut / Loop
+          </button>
+          <button
+            type="button"
+            className={`cake-tool-btn ${interactionMode === "move" ? "active" : ""}`}
+            onClick={() => setInteractionMode("move")}
+          >
+            ✋ Drag Slice
+          </button>
+          <button
+            type="button"
+            className="cake-tool-btn"
+            onClick={handleResetCake}
+          >
+            ↻ Reset Cake
+          </button>
+        </div>
       </div>
 
       <div className="center-table-area">
@@ -1389,7 +1615,7 @@ export default function Celebration({ onComplete, onNext }) {
         <p className="bottom-status-txt">
           {phase === "wish"
             ? `Candles lit: ${candles.filter((c) => c.lit).length} / ${candles.length} • Gifts opened: ${openedIds.length}/4`
-            : `Gifts opened: ${openedIds.length} / 4`}
+            : `Slices cut: ${cutSlices.filter((s) => s.detached).length} • Gifts opened: ${openedIds.length}/4`}
         </p>
 
         {phase === "done" && (onComplete || onNext) && (
