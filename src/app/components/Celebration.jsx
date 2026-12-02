@@ -19,7 +19,7 @@ const SURPRISE_GIFTS = [
     title: "Happy Birthday, Sunshine!",
     message:
       "Wishing you a day full of warm sunlight, soft smiles, and every little happiness that makes your heart glow.",
-    extra: "Tap ✕ at the top to close and check the next gift.",
+    extra: "Tap ✕ to close and open another gift.",
   },
   {
     id: 2,
@@ -62,14 +62,15 @@ export default function Celebration({ onComplete, onNext }) {
     CANDLE_POSITIONS.map((c) => ({ ...c, lit: true, smoking: false }))
   );
 
-  // যেখানে কাটা হচ্ছে তার পজিশন (কেকের ভেতর শতাংশে 18% থেকে 82%)
-  const [cutRatio, setCutRatio] = useState(56);
+  // কেক কাটার রেঞ্জ (শতাংশে: startPct থেকে currentPct পর্যন্ত যে অংশটুকু কাটছে)
+  const [sliceStartPct, setSliceStartPct] = useState(50);
+  const [sliceEndPct, setSliceEndPct] = useState(50);
   const [sliceProgress, setSliceProgress] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [dragTrail, setDragTrail] = useState([]);
+  const [knifeLine, setKnifeLine] = useState(null); // { x1, y1, x2, y2 }
   const [isSliced, setIsSliced] = useState(false);
 
-  // ৪টি গিফট বক্স স্টেট
+  // গিফট বক্স ও মোডাল
   const [openedGifts, setOpenedGifts] = useState([]);
   const [activeGift, setActiveGift] = useState(null);
 
@@ -77,30 +78,31 @@ export default function Celebration({ onComplete, onNext }) {
   const [confetti, setConfetti] = useState([]);
   const [snowflakes, setSnowflakes] = useState([]);
 
-  const cakeSurfaceRef = useRef(null);
-  const stageContainerRef = useRef(null);
-  const lastPointerRef = useRef(null);
+  const cakeBoxRef = useRef(null);
+  const screenRef = useRef(null);
+  const startScreenPtRef = useRef(null);
+  const lastScreenPtRef = useRef(null);
 
   const launchCelebration = () => {
     const colors = ["#ff4d8d", "#ffd166", "#c9184a", "#a8dadc", "#f783ac", "#ffffff"];
-    const pieces = Array.from({ length: 56 }).map((_, i) => ({
+    const pieces = Array.from({ length: 54 }).map((_, i) => ({
       id: i,
       left: Math.random() * 100,
-      delay: Math.random() * 1.4,
-      duration: 2.3 + Math.random() * 1.8,
+      delay: Math.random() * 1.3,
+      duration: 2.3 + Math.random() * 1.7,
       color: colors[i % colors.length],
       size: 7 + Math.random() * 7,
       drift: (Math.random() - 0.5) * 90,
     }));
     setConfetti(pieces);
 
-    const snow = Array.from({ length: 38 }).map((_, i) => ({
+    const snow = Array.from({ length: 36 }).map((_, i) => ({
       id: i,
       left: Math.random() * 100,
       delay: Math.random() * 2.2,
-      duration: 3.5 + Math.random() * 2.5,
+      duration: 3.4 + Math.random() * 2.5,
       size: 5 + Math.random() * 7,
-      opacity: 0.6 + Math.random() * 0.35,
+      opacity: 0.65 + Math.random() * 0.3,
     }));
     setSnowflakes(snow);
   };
@@ -125,56 +127,66 @@ export default function Celebration({ onComplete, onNext }) {
     }, 2300);
   };
 
-  const getStagePoint = (e) => {
-    if (!stageContainerRef.current) return null;
-    const rect = stageContainerRef.current.getBoundingClientRect();
+  const getScreenCoords = (e) => {
+    if (!screenRef.current) return null;
+    const rect = screenRef.current.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     return {
       x: clientX - rect.left,
       y: clientY - rect.top,
+      clientX,
     };
   };
 
-  const updateCutPositionFromClientX = (clientX) => {
-    if (!cakeSurfaceRef.current) return;
-    const cRect = cakeSurfaceRef.current.getBoundingClientRect();
-    const relX = ((clientX - cRect.left) / cRect.width) * 100;
-    const clamped = Math.max(20, Math.min(80, relX));
-    setCutRatio(clamped);
+  const getCakePctFromClientX = (clientX) => {
+    if (!cakeBoxRef.current) return 50;
+    const rect = cakeBoxRef.current.getBoundingClientRect();
+    const pct = ((clientX - rect.left) / rect.width) * 100;
+    return Math.max(12, Math.min(88, pct));
   };
 
   const handlePointerDown = (e) => {
     if (stage !== "cut" || isSliced) return;
-    const pt = getStagePoint(e);
+    const pt = getScreenCoords(e);
     if (!pt) return;
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    updateCutPositionFromClientX(clientX);
+
+    const startPct = getCakePctFromClientX(pt.clientX);
+    setSliceStartPct(startPct);
+    setSliceEndPct(startPct);
     setIsDragging(true);
-    lastPointerRef.current = pt;
-    setDragTrail([pt]);
+    startScreenPtRef.current = { x: pt.x, y: pt.y };
+    lastScreenPtRef.current = { x: pt.x, y: pt.y };
+    setKnifeLine({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
   };
 
   const handlePointerMove = (e) => {
     if (!isDragging || stage !== "cut" || isSliced) return;
-    const pt = getStagePoint(e);
-    if (!pt || !lastPointerRef.current) return;
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    updateCutPositionFromClientX(clientX);
+    const pt = getScreenCoords(e);
+    if (!pt || !startScreenPtRef.current || !lastScreenPtRef.current) return;
 
-    const dx = pt.x - lastPointerRef.current.x;
-    const dy = pt.y - lastPointerRef.current.y;
-    const dist = Math.hypot(dx, dy);
+    const endPct = getCakePctFromClientX(pt.clientX);
+    setSliceEndPct(endPct);
+    setKnifeLine({
+      x1: startScreenPtRef.current.x,
+      y1: startScreenPtRef.current.y,
+      x2: pt.x,
+      y2: pt.y,
+    });
 
-    if (dist > 2) {
-      lastPointerRef.current = pt;
-      setDragTrail((prev) => [...prev.slice(-22), pt]);
+    const stepDist = Math.hypot(
+      pt.x - lastScreenPtRef.current.x,
+      pt.y - lastScreenPtRef.current.y
+    );
 
+    if (stepDist > 2) {
+      lastScreenPtRef.current = { x: pt.x, y: pt.y };
       setSliceProgress((prev) => {
-        const next = Math.min(100, prev + dist * 0.7);
+        const next = Math.min(100, prev + stepDist * 0.72);
         if (next >= 100 && !isSliced) {
           setIsSliced(true);
           setIsDragging(false);
+          setKnifeLine(null);
           setStage("celebrate");
           launchCelebration();
         }
@@ -185,8 +197,9 @@ export default function Celebration({ onComplete, onNext }) {
 
   const handlePointerUp = () => {
     setIsDragging(false);
-    setDragTrail([]);
-    lastPointerRef.current = null;
+    setKnifeLine(null);
+    startScreenPtRef.current = null;
+    lastScreenPtRef.current = null;
   };
 
   const handleOpenGift = (gift) => {
@@ -196,14 +209,18 @@ export default function Celebration({ onComplete, onNext }) {
     }
   };
 
-  // কেকের ডান অংশ (cutRatio থেকে 100%) আলাদা হবে, বাম অংশ (0 থেকে cutRatio) জায়গায় থাকবে
-  const leftClip = `polygon(0 0, ${cutRatio}% 0, ${cutRatio + 2}% 100%, 0% 100%)`;
-  const rightClip = `polygon(${cutRatio}% 0, 100% 0, 100% 100%, ${cutRatio + 2}% 100%)`;
+  // কাটা অংশের সীমা: যেখানে শুরু করে যেখানে শেষ করেছে তার মাঝখানের অংশটাই স্লাইস হবে
+  const minCutPct = Math.max(12, Math.min(sliceStartPct, sliceEndPct));
+  const maxCutPct = Math.min(88, Math.max(sliceStartPct, sliceEndPct));
+  // খুব কম টানলেও যেন একটি পরিষ্কার স্লাইস পিস বোঝা যায়
+  const effectiveRightPct = Math.max(maxCutPct, Math.min(88, minCutPct + 14));
+  const sliceWidthPct = Math.max(10, effectiveRightPct - minCutPct);
+  const sliceDirectionSign = sliceEndPct >= sliceStartPct ? 1 : -1;
 
   return (
     <div
-      ref={stageContainerRef}
-      className="full-celebration-screen"
+      ref={screenRef}
+      className="bday-full-canvas"
       onMouseDown={handlePointerDown}
       onMouseMove={handlePointerMove}
       onMouseUp={handlePointerUp}
@@ -213,7 +230,7 @@ export default function Celebration({ onComplete, onNext }) {
       onTouchEnd={handlePointerUp}
     >
       <style>{`
-        .full-celebration-screen {
+        .bday-full-canvas {
           position: relative;
           width: 100%;
           min-height: 100dvh;
@@ -222,34 +239,21 @@ export default function Celebration({ onComplete, onNext }) {
           flex-direction: column;
           justify-content: space-between;
           align-items: center;
-          padding: 14px 14px 20px;
+          padding: 12px 12px 18px;
           background:
-            radial-gradient(circle at 78% 14%, rgba(255, 244, 214, 0.72), transparent 36%),
-            linear-gradient(180deg, #ead8cb 0%, #dfc4b2 46%, #d5b49f 100%);
+            radial-gradient(circle at 78% 14%, rgba(255, 246, 224, 0.75), transparent 38%),
+            linear-gradient(180deg, #ede0d4 0%, #e1c9b7 50%, #d4b49e 100%);
           overflow: hidden;
           user-select: none;
           -webkit-user-select: none;
           font-family: 'Georgia', 'Poppins', sans-serif;
         }
 
-        /* জানালার হালকা রোদের ছায়া */
-        .window-sunlight {
-          position: absolute;
-          top: -20px;
-          right: -20px;
-          width: 240px;
-          height: 240px;
-          background: linear-gradient(135deg, rgba(255, 252, 240, 0.36), transparent 70%);
-          transform: rotate(18deg);
-          pointer-events: none;
-          z-index: 1;
-        }
-
-        /* ব্যাকগ্রাউন্ডের ওপরের বেলুন ডেকোরেশন */
-        .top-balloons-decor {
+        /* ওপরের বেলুন ডেকোরেশন */
+        .decor-balloons-row {
           position: relative;
           width: 100%;
-          max-width: 720px;
+          max-width: 780px;
           display: flex;
           justify-content: space-between;
           align-items: flex-start;
@@ -257,93 +261,91 @@ export default function Celebration({ onComplete, onNext }) {
           z-index: 6;
         }
 
-        .balloon-group {
+        .balloon-pair {
           display: flex;
           gap: 10px;
         }
 
-        .party-balloon {
+        .decor-balloon {
           position: relative;
-          width: 34px;
-          height: 42px;
+          width: 32px;
+          height: 40px;
           border-radius: 50% 50% 46% 46%;
-          background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.78), var(--bal-color));
-          box-shadow: 0 6px 14px rgba(60, 30, 20, 0.16);
-          animation: swayBalloon 3.6s ease-in-out infinite;
+          background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.8), var(--b-c));
+          box-shadow: 0 6px 12px rgba(60, 30, 20, 0.14);
+          animation: balloonFloat 3.5s ease-in-out infinite;
         }
 
-        .party-balloon::after {
+        .decor-balloon::after {
           content: "";
           position: absolute;
-          bottom: -16px;
+          bottom: -14px;
           left: 50%;
           width: 1px;
-          height: 17px;
-          background: rgba(90, 55, 45, 0.4);
+          height: 14px;
+          background: rgba(90, 55, 45, 0.35);
         }
 
-        .party-balloon:nth-child(2) {
-          margin-top: 10px;
-          animation-delay: 1.1s;
+        .decor-balloon:nth-child(2) {
+          margin-top: 8px;
+          animation-delay: 1s;
         }
 
-        @keyframes swayBalloon {
-          0%, 100% { transform: translateY(0) rotate(-3deg); }
-          50% { transform: translateY(-7px) rotate(3deg); }
+        @keyframes balloonFloat {
+          0%, 100% { transform: translateY(0) rotate(-2deg); }
+          50% { transform: translateY(-6px) rotate(2deg); }
         }
 
-        /* উপরের নির্দেশনা হেডার */
-        .top-prompt-area {
+        /* উপরের টেক্সট */
+        .top-instruction-header {
           position: relative;
           z-index: 15;
           text-align: center;
-          max-width: 520px;
-          margin: 4px auto 8px;
+          max-width: 540px;
+          margin: 2px auto 6px;
         }
 
-        .prompt-title {
-          margin: 0 0 6px;
-          font-size: clamp(1.45rem, 4.2vw, 2.15rem);
+        .instruction-title {
+          margin: 0 0 5px;
+          font-size: clamp(1.4rem, 4vw, 2.05rem);
           font-weight: 700;
           color: #6d1a24;
-          text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
         }
 
-        .prompt-sub {
+        .instruction-sub {
           margin: 0 auto;
           display: inline-block;
-          font-size: clamp(0.84rem, 2.4vw, 0.98rem);
+          font-size: clamp(0.82rem, 2.3vw, 0.96rem);
           color: #4a2c24;
-          background: rgba(255, 250, 245, 0.85);
-          padding: 5px 15px;
+          background: rgba(255, 252, 248, 0.88);
+          padding: 5px 14px;
           border-radius: 999px;
-          border: 1px solid rgba(155, 44, 62, 0.25);
-          box-shadow: 0 3px 10px rgba(60, 30, 20, 0.08);
+          border: 1px solid rgba(155, 27, 48, 0.24);
         }
 
-        .slice-bar-outer {
-          width: 220px;
+        .progress-track {
+          width: 210px;
           height: 8px;
-          margin: 8px auto 0;
-          background: rgba(255, 255, 255, 0.65);
+          margin: 7px auto 0;
+          background: rgba(255, 255, 255, 0.7);
           border-radius: 99px;
           overflow: hidden;
-          border: 1px solid rgba(155, 44, 62, 0.3);
+          border: 1px solid rgba(155, 27, 48, 0.3);
         }
 
-        .slice-bar-inner {
+        .progress-fill {
           height: 100%;
           background: linear-gradient(90deg, #e56b8a, #9b2226);
           transition: width 0.08s linear;
         }
 
-        /* মার্বেল টেবিল ও সেন্টার সিন */
-        .marble-scene-wrap {
+        /* সেন্টার স্টেজ: মাঝখানে কেক, বামে ২ গিফট, ডানে ২ গিফট */
+        .center-table-stage {
           position: relative;
           width: 100%;
-          max-width: 820px;
+          max-width: 860px;
           flex: 1;
-          min-height: 430px;
+          min-height: 410px;
           display: flex;
           flex-direction: column;
           justify-content: flex-end;
@@ -351,107 +353,73 @@ export default function Celebration({ onComplete, onNext }) {
           z-index: 8;
         }
 
-        .marble-tabletop {
+        /* কেক একদম মাঝখানে */
+        .centered-cake-holder {
           position: relative;
-          width: 100%;
-          height: 235px;
-          border-radius: 26px 26px 0 0;
-          background:
-            radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.78), transparent 65%),
-            repeating-linear-gradient(
-              118deg,
-              rgba(180, 158, 145, 0.14) 0px,
-              rgba(180, 158, 145, 0.14) 3px,
-              transparent 3px,
-              transparent 24px
-            ),
-            linear-gradient(180deg, #f5efe9 0%, #e7ddd4 55%, #d6c8bc 100%);
-          box-shadow:
-            inset 0 3px 8px rgba(255, 255, 255, 0.85),
-            0 -6px 24px rgba(65, 38, 28, 0.14);
-          border-top: 2px solid rgba(255, 255, 255, 0.85);
+          width: 250px;
+          height: 205px;
           display: flex;
+          align-items: flex-end;
           justify-content: center;
-          align-items: flex-start;
-        }
-
-        /* কেক পজিশনিং (টেবিলের মাঝখানে বড় করে) */
-        .cake-hero-zone {
-          position: relative;
-          margin-top: -138px;
-          width: 280px;
-          height: 225px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: flex-end;
+          margin-bottom: -26px;
+          z-index: 14;
           cursor: ${stage === "cut" && !isSliced ? "crosshair" : "default"};
-          z-index: 12;
         }
 
-        .cake-platter {
+        .cake-base-plate {
           position: absolute;
           bottom: 2px;
-          width: 264px;
-          height: 36px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 246px;
+          height: 32px;
           border-radius: 50%;
-          background: linear-gradient(180deg, #ffffff 0%, #ece6e2 75%, #d5ccc6 100%);
-          box-shadow: 0 8px 18px rgba(55, 28, 20, 0.24), inset 0 2px 4px #fff;
+          background: linear-gradient(180deg, #ffffff 0%, #eae4df 75%, #d2c7c0 100%);
+          box-shadow: 0 8px 16px rgba(55, 28, 20, 0.22);
           z-index: 1;
         }
 
-        /* কেকের মূল কন্টেইনার (বাম ও ডান অংশ একসাথে বা আলাদা) */
-        .cake-split-container {
+        .cake-main-frame {
           position: relative;
-          width: 226px;
-          height: 152px;
-          margin-bottom: 12px;
+          width: 210px;
+          height: 142px;
+          margin-bottom: 10px;
           z-index: 4;
         }
 
-        .cake-half-layer {
+        .cake-part-wrapper {
           position: absolute;
           inset: 0;
-          transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+          transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
         }
 
-        .cake-half-layer.right-piece.sliced-apart {
-          transform: translate(28px, 14px) rotate(5deg);
-        }
-
-        .cake-half-layer.left-piece.sliced-apart {
-          transform: translate(-8px, 3px) rotate(-1.5deg);
-        }
-
-        /* ভ্যানিলা কেকের সিলিন্ডার বডি */
-        .vanilla-cake-body {
+        .cake-body-shell {
           position: relative;
           width: 100%;
           height: 100%;
-          border-radius: 14px 14px 24px 24px;
+          border-radius: 14px 14px 22px 22px;
           background: linear-gradient(
             90deg,
             #e8cfa9 0%,
-            #faebd7 24%,
-            #fff7eb 52%,
+            #faebd7 25%,
+            #fff8ed 52%,
             #f0d8b5 80%,
             #dfc29b 100%
           );
-          box-shadow: inset 0 -6px 12px rgba(155, 110, 80, 0.18);
+          box-shadow: inset 0 -5px 10px rgba(155, 110, 80, 0.16);
           overflow: hidden;
         }
 
-        /* ওপরে ক্রিমের পাইপড রোজেট বর্ডার */
-        .top-rosette-row {
+        .cake-crown-icing {
           position: absolute;
-          top: -11px;
+          top: -10px;
           left: 50%;
           transform: translateX(-50%);
-          width: 234px;
-          height: 26px;
+          width: 218px;
+          height: 24px;
           border-radius: 50%;
           background: radial-gradient(ellipse at 50% 50%, #fff6f8 0%, #ffc2d4 65%, #ff8fab 100%);
-          box-shadow: 0 3px 6px rgba(130, 45, 65, 0.2);
+          box-shadow: 0 3px 6px rgba(130, 45, 65, 0.18);
           z-index: 5;
           display: flex;
           align-items: center;
@@ -460,92 +428,140 @@ export default function Celebration({ onComplete, onNext }) {
           box-sizing: border-box;
         }
 
-        .rosette-swirl {
-          width: 18px;
-          height: 16px;
+        .swirl-puff {
+          width: 16px;
+          height: 14px;
           border-radius: 50%;
           background: radial-gradient(circle at 35% 35%, #ffe5ec, #ff8fab 70%, #e56b8a 100%);
-          box-shadow: inset -1px -2px 3px rgba(140, 30, 55, 0.25);
         }
 
-        /* নিচের ক্রিমের রোজেট বর্ডার */
-        .bottom-rosette-row {
+        .cake-skirt-icing {
           position: absolute;
-          bottom: -5px;
+          bottom: -4px;
           left: 50%;
           transform: translateX(-50%);
-          width: 232px;
-          height: 20px;
+          width: 216px;
+          height: 18px;
           display: flex;
           justify-content: space-around;
           z-index: 6;
         }
 
-        /* স্ট্রবেরি ও রেড হার্ট ডেকোরেশন */
-        .strawberry-berry {
+        .berry-top {
           position: absolute;
-          width: 18px;
-          height: 16px;
+          width: 16px;
+          height: 14px;
           border-radius: 45% 45% 55% 55%;
           background: radial-gradient(circle at 35% 30%, #ff4d6d, #c9184a 75%, #800f2f 100%);
-          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
           z-index: 7;
         }
-        .strawberry-berry::before {
+        .berry-top::before {
           content: "🌿";
           position: absolute;
-          top: -7px;
-          left: 2px;
-          font-size: 9px;
+          top: -6px;
+          left: 1px;
+          font-size: 8px;
         }
 
-        .cake-caption-text {
+        .cake-front-label {
           position: absolute;
-          top: 52px;
+          top: 46px;
           left: 50%;
           transform: translateX(-50%);
           text-align: center;
           color: #9b1b30;
           font-style: italic;
           font-weight: 700;
-          font-size: 1.05rem;
-          line-height: 1.15;
+          font-size: 0.98rem;
+          line-height: 1.12;
           pointer-events: none;
           z-index: 4;
           white-space: nowrap;
         }
 
-        .mini-red-heart {
+        .tiny-heart {
           position: absolute;
           color: #d62839;
-          font-size: 9px;
+          font-size: 8px;
           line-height: 1;
           pointer-events: none;
           z-index: 4;
         }
 
-        /* যেখানে কাটা হচ্ছে সেই লাইন */
-        .active-cut-seam {
+        /* কাটার সময় ঠিক যেখানে কাটছে সেই হাইলাইট */
+        .live-cut-zone {
           position: absolute;
-          top: -12px;
-          width: 3px;
-          background: linear-gradient(180deg, #ffffff, #9b1b30);
-          transform: translateX(-50%);
-          z-index: 14;
-          box-shadow: 0 0 8px rgba(255, 255, 255, 0.95);
+          top: -10px;
+          height: 156px;
+          background: rgba(255, 255, 255, 0.35);
+          border-left: 2px dashed #9b1b30;
+          border-right: 2px dashed #9b1b30;
+          pointer-events: none;
+          z-index: 12;
         }
 
-        /* ৫টি মোমবাতি ও আগুন */
-        .candles-top-bar {
+        /* আলাদা হয়ে যাওয়া কেকের স্লাইস (ঠিক কাটা অংশটাই সামনে/পাশে সরে আসবে) */
+        .extracted-slice-piece {
           position: absolute;
-          top: -42px;
+          bottom: 6px;
+          height: 144px;
+          border-radius: 8px 8px 14px 14px;
+          background: linear-gradient(
+            90deg,
+            #ffccd5 0%,
+            #fff5f7 35%,
+            #f5d5b8 75%,
+            #d9b392 100%
+          );
+          border: 1.5px solid #e5989b;
+          box-shadow: 0 10px 18px rgba(55, 20, 28, 0.28);
+          z-index: 16;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          padding: 8px 4px;
+          box-sizing: border-box;
+          animation: popOutSlice 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes popOutSlice {
+          0% {
+            transform: translate(0, 0) scale(0.98);
+          }
+          100% {
+            transform: translate(calc(var(--slice-dir) * 26px), 18px) scale(1);
+          }
+        }
+
+        .slice-cream-strip {
+          height: 11px;
+          border-radius: 6px;
+          background: #ff8fab;
+        }
+        .slice-sponge-strip {
+          flex: 1;
+          margin: 5px 0;
+          border-radius: 4px;
+          background: repeating-linear-gradient(
+            180deg,
+            #faebd7 0px,
+            #faebd7 22px,
+            #ffc2d4 22px,
+            #ffc2d4 28px
+          );
+        }
+
+        /* মোমবাতি ও আগুন */
+        .candles-row-top {
+          position: absolute;
+          top: -38px;
           left: 0;
           width: 100%;
-          height: 54px;
+          height: 50px;
           z-index: 20;
         }
 
-        .candle-item {
+        .candle-node {
           position: absolute;
           transform: translateX(-50%);
           display: flex;
@@ -554,18 +570,18 @@ export default function Celebration({ onComplete, onNext }) {
           cursor: pointer;
         }
 
-        .flame-tap-zone {
-          width: 34px;
-          height: 38px;
+        .flame-hit-box {
+          width: 32px;
+          height: 36px;
           display: flex;
           align-items: flex-end;
           justify-content: center;
           position: relative;
         }
 
-        .real-flame {
-          width: 13px;
-          height: 23px;
+        .flame-glow {
+          width: 12px;
+          height: 21px;
           background: radial-gradient(
             ellipse at 50% 76%,
             #ffffff 0%,
@@ -574,19 +590,16 @@ export default function Celebration({ onComplete, onNext }) {
             rgba(255, 84, 0, 0) 100%
           );
           border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
-          box-shadow:
-            0 0 10px #ffbe0b,
-            0 0 22px rgba(255, 159, 28, 0.85);
-          transform-origin: bottom center;
-          animation: flameDance 0.16s infinite alternate ease-in-out;
+          box-shadow: 0 0 10px #ffbe0b, 0 0 20px rgba(255, 159, 28, 0.85);
+          animation: flickerFlame 0.16s infinite alternate ease-in-out;
         }
 
-        @keyframes flameDance {
+        @keyframes flickerFlame {
           0% { transform: scale(0.95, 1.04) rotate(-2deg); }
           100% { transform: scale(1.04, 0.96) rotate(2deg); }
         }
 
-        .smoke-plume {
+        .smoke-trail {
           position: absolute;
           bottom: 3px;
           left: 50%;
@@ -594,7 +607,7 @@ export default function Celebration({ onComplete, onNext }) {
           pointer-events: none;
         }
 
-        .smoke-ring {
+        .smoke-puff-item {
           position: absolute;
           bottom: 0;
           left: -4px;
@@ -602,163 +615,182 @@ export default function Celebration({ onComplete, onNext }) {
           height: 9px;
           border-radius: 50%;
           background: radial-gradient(circle, rgba(145, 145, 155, 0.75) 0%, rgba(210, 210, 215, 0) 75%);
-          animation: smokeDriftUp 2.1s ease-out forwards;
+          animation: puffAscend 2.1s ease-out forwards;
         }
-        .smoke-ring.r2 { animation-delay: 0.22s; width: 12px; height: 12px; }
-        .smoke-ring.r3 { animation-delay: 0.44s; width: 14px; height: 14px; }
+        .smoke-puff-item.d2 { animation-delay: 0.22s; width: 12px; height: 12px; }
+        .smoke-puff-item.d3 { animation-delay: 0.44s; width: 14px; height: 14px; }
 
-        @keyframes smokeDriftUp {
+        @keyframes puffAscend {
           0% { transform: translate(0, 0) scale(0.6); opacity: 0.85; }
-          45% { transform: translate(-6px, -24px) scale(1.3); opacity: 0.55; }
-          80% { transform: translate(7px, -48px) scale(1.8); opacity: 0.25; }
-          100% { transform: translate(-2px, -72px) scale(2.2); opacity: 0; }
+          50% { transform: translate(-6px, -26px) scale(1.35); opacity: 0.5; }
+          100% { transform: translate(4px, -68px) scale(2.1); opacity: 0; }
         }
 
-        .candle-wick-tiny {
+        .wick-tip {
           width: 2px;
           height: 5px;
           background: #2b2d42;
         }
 
-        .candle-rod {
-          width: 9px;
-          height: 34px;
+        .candle-cylinder {
+          width: 8.5px;
+          height: 31px;
           border-radius: 3px;
           background: repeating-linear-gradient(
             -45deg,
-            var(--rod-c),
-            var(--rod-c) 3.5px,
+            var(--c-tone),
+            var(--c-tone) 3.5px,
             #ffffff 3.5px,
             #ffffff 7px
           );
-          box-shadow: inset -1.5px 0 3px rgba(0, 0, 0, 0.16), 0 2px 4px rgba(0, 0, 0, 0.14);
+          box-shadow: inset -1.5px 0 2px rgba(0, 0, 0, 0.15), 0 2px 3px rgba(0, 0, 0, 0.14);
         }
 
-        /* মার্বেল টেবিলের ওপর ৪টি গিফট বক্স (বাম ও ডান পাশে সুন্দরভাবে সাজানো) */
-        .gifts-grid-table {
+        /* টেবিল ও বামে ২টা + ডানে ২টা গিফট বক্স */
+        .marble-table-surface {
           position: relative;
           width: 100%;
-          padding: 96px 12px 10px;
+          height: 195px;
+          border-radius: 26px 26px 0 0;
+          background:
+            radial-gradient(ellipse at 50% 15%, rgba(255, 255, 255, 0.8), transparent 65%),
+            repeating-linear-gradient(
+              118deg,
+              rgba(175, 152, 138, 0.14) 0px,
+              rgba(175, 152, 138, 0.14) 3px,
+              transparent 3px,
+              transparent 24px
+            ),
+            linear-gradient(180deg, #f6f0ea 0%, #e8ded4 55%, #d7c9bd 100%);
+          box-shadow:
+            inset 0 3px 8px rgba(255, 255, 255, 0.85),
+            0 -6px 22px rgba(65, 38, 28, 0.14);
+          border-top: 2px solid rgba(255, 255, 255, 0.85);
           display: flex;
-          flex-wrap: wrap;
           justify-content: space-between;
           align-items: center;
-          gap: 12px;
+          padding: 36px 14px 12px;
           box-sizing: border-box;
-          z-index: 11;
         }
 
-        .gift-card-btn {
+        .side-gifts-group {
+          display: flex;
+          gap: 10px;
+          align-items: center;
+          z-index: 12;
+        }
+
+        .gift-box-trigger {
           background: none;
           border: none;
-          padding: 4px;
+          padding: 2px;
           cursor: pointer;
           display: flex;
           flex-direction: column;
           align-items: center;
-          transition: transform 0.22s ease;
+          transition: transform 0.2s ease;
         }
-        .gift-card-btn:hover,
-        .gift-card-btn:active {
-          transform: translateY(-6px) scale(1.05);
+        .gift-box-trigger:hover,
+        .gift-box-trigger:active {
+          transform: translateY(-5px) scale(1.05);
         }
 
-        .ribbon-gift-box {
+        .mini-gift-cube {
           position: relative;
-          width: 66px;
-          height: 56px;
-          border-radius: 8px;
-          background: var(--box-bg);
-          box-shadow: 0 10px 18px rgba(45, 22, 16, 0.22), inset 0 2px 3px rgba(255, 255, 255, 0.5);
+          width: 54px;
+          height: 46px;
+          border-radius: 7px;
+          background: var(--g-bg);
+          box-shadow: 0 8px 14px rgba(45, 22, 16, 0.22), inset 0 2px 3px rgba(255, 255, 255, 0.5);
         }
 
-        .ribbon-gift-lid {
+        .mini-gift-lid {
           position: absolute;
-          top: -8px;
-          left: -3px;
-          width: 72px;
-          height: 14px;
-          border-radius: 6px;
-          background: var(--box-bg);
+          top: -7px;
+          left: -2.5px;
+          width: 59px;
+          height: 12px;
+          border-radius: 5px;
+          background: var(--g-bg);
           filter: brightness(1.06);
-          box-shadow: 0 3px 6px rgba(0, 0, 0, 0.14);
         }
 
-        .ribbon-v {
+        .mini-rib-v {
           position: absolute;
-          top: -8px;
+          top: -7px;
           left: 50%;
           transform: translateX(-50%);
-          width: 11px;
-          height: 64px;
-          background: var(--rib-c);
+          width: 9px;
+          height: 53px;
+          background: var(--g-rib);
           z-index: 2;
         }
 
-        .ribbon-h {
+        .mini-rib-h {
           position: absolute;
-          top: 22px;
+          top: 18px;
           left: 0;
           width: 100%;
-          height: 9px;
-          background: var(--rib-c);
+          height: 8px;
+          background: var(--g-rib);
           z-index: 1;
         }
 
-        .ribbon-bow-top {
+        .mini-bow {
           position: absolute;
-          top: -19px;
+          top: -16px;
           left: 50%;
           transform: translateX(-50%);
-          font-size: 1.05rem;
+          font-size: 0.9rem;
           z-index: 3;
         }
 
-        .gift-tag-text {
-          margin-top: 6px;
-          font-size: 0.72rem;
+        .mini-gift-caption {
+          margin-top: 5px;
+          font-size: 0.68rem;
           font-weight: 700;
           color: #4a2c24;
-          background: rgba(255, 252, 248, 0.9);
-          padding: 2px 9px;
+          background: rgba(255, 252, 248, 0.92);
+          padding: 2px 8px;
           border-radius: 999px;
           border: 1px solid rgba(155, 27, 48, 0.2);
+          white-space: nowrap;
         }
 
         /* নিচের স্ট্যাটাস ও Continue বাটন */
-        .bottom-controls {
+        .footer-bar-area {
           position: relative;
-          z-index: 16;
+          z-index: 18;
           text-align: center;
-          margin-top: 4px;
+          margin-top: 8px;
         }
 
-        .status-summary {
+        .footer-status-text {
           margin: 0;
           font-size: 0.84rem;
-          color: #4a2c24;
           font-weight: 600;
+          color: #4a2c24;
         }
 
-        .continue-celebrate-btn {
+        .next-step-btn {
           margin-top: 8px;
           background: linear-gradient(135deg, #c9184a, #9b1b30);
           color: #fff;
           border: none;
-          padding: 10px 24px;
+          padding: 9px 22px;
           border-radius: 999px;
           font-weight: 700;
-          font-size: 0.92rem;
+          font-size: 0.9rem;
           cursor: pointer;
-          box-shadow: 0 6px 16px rgba(155, 27, 48, 0.35);
+          box-shadow: 0 5px 14px rgba(155, 27, 48, 0.35);
         }
 
-        /* ফুল-স্ক্রিন সারপ্রাইজ ওভারলে */
-        .surprise-overlay {
+        /* গিফট ওভারলে মোডাল */
+        .modal-backdrop-dim {
           position: fixed;
           inset: 0;
-          background: rgba(32, 14, 18, 0.68);
-          backdrop-filter: blur(6px);
+          background: rgba(30, 12, 18, 0.68);
+          backdrop-filter: blur(5px);
           z-index: 999;
           display: flex;
           align-items: center;
@@ -766,86 +798,86 @@ export default function Celebration({ onComplete, onNext }) {
           padding: 18px;
         }
 
-        .surprise-modal-box {
+        .modal-card-panel {
           position: relative;
           width: 100%;
-          max-width: 400px;
+          max-width: 390px;
           background: linear-gradient(180deg, #fffdfb 0%, #fdf0f3 100%);
-          border-radius: 24px;
-          padding: 30px 22px 24px;
+          border-radius: 22px;
+          padding: 28px 20px 22px;
           text-align: center;
-          box-shadow: 0 22px 48px rgba(20, 6, 10, 0.38);
+          box-shadow: 0 20px 44px rgba(20, 6, 10, 0.36);
           border: 2px solid #f4acb7;
         }
 
-        .close-modal-x {
+        .modal-x-btn {
           position: absolute;
           top: 12px;
           right: 12px;
-          width: 34px;
-          height: 34px;
+          width: 32px;
+          height: 32px;
           border-radius: 50%;
           border: none;
           background: #ffe5ec;
           color: #9b1b30;
-          font-size: 1.15rem;
+          font-size: 1.1rem;
           font-weight: 800;
           cursor: pointer;
         }
 
-        .modal-pill {
+        .modal-tag {
           display: inline-block;
-          font-size: 0.72rem;
+          font-size: 0.7rem;
           font-weight: 800;
           letter-spacing: 0.08em;
           color: #9b1b30;
           background: #ffe5ec;
           padding: 4px 12px;
           border-radius: 999px;
-          margin-bottom: 10px;
-        }
-
-        .modal-emoji {
-          font-size: 3rem;
           margin-bottom: 8px;
         }
 
-        .modal-heading {
-          margin: 0 0 10px;
-          font-size: 1.38rem;
+        .modal-icon {
+          font-size: 2.8rem;
+          margin-bottom: 8px;
+        }
+
+        .modal-title {
+          margin: 0 0 8px;
+          font-size: 1.32rem;
           color: #3d1620;
         }
 
-        .modal-body-copy {
+        .modal-desc {
           margin: 0 0 12px;
-          font-size: 0.96rem;
-          line-height: 1.58;
+          font-size: 0.95rem;
+          line-height: 1.55;
           color: #56323b;
         }
 
-        .modal-footnote {
+        .modal-note {
           margin: 0;
-          font-size: 0.82rem;
+          font-size: 0.8rem;
           color: #9b1b30;
           font-style: italic;
         }
 
         /* ঝরি ও স্নোফল */
-        .festive-confetti {
+        .celebration-confetti {
           position: fixed;
           top: -16px;
           pointer-events: none;
           z-index: 70;
           border-radius: 2px;
-          animation: confettiDrop linear infinite;
+          animation: fallConfettiAnim linear infinite;
         }
 
-        @keyframes confettiDrop {
+        @keyframes fallConfettiAnim {
           0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 1; }
-          100% { transform: translate3d(var(--drift), 106vh, 0) rotate(640deg); opacity: 0.85; }
+          100% { transform: translate3d(var(--drift), 106vh, 0) rotate(620deg); opacity: 0.85; }
         }
 
-        .festive-snow {
+        .celebration-snow {
           position: fixed;
           top: -16px;
           pointer-events: none;
@@ -853,262 +885,267 @@ export default function Celebration({ onComplete, onNext }) {
           border-radius: 50%;
           background: radial-gradient(circle, #ffffff 40%, rgba(255, 255, 255, 0.15) 100%);
           box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
-          animation: snowDrop linear infinite;
+          animation: fallSnowAnim linear infinite;
         }
 
-        @keyframes snowDrop {
+        @keyframes fallSnowAnim {
           0% { transform: translate3d(0, -10px, 0); }
-          50% { transform: translate3d(16px, 52vh, 0); }
-          100% { transform: translate3d(-12px, 106vh, 0); }
+          50% { transform: translate3d(14px, 52vh, 0); }
+          100% { transform: translate3d(-10px, 106vh, 0); }
         }
       `}</style>
 
-      <div className="window-sunlight" />
-
       {/* ঝরি ও স্নোফল */}
-      {confetti.map((item) => (
+      {confetti.map((c) => (
         <span
-          key={`cf-${item.id}`}
-          className="festive-confetti"
+          key={`cf-${c.id}`}
+          className="celebration-confetti"
           style={{
-            left: `${item.left}%`,
-            width: `${item.size}px`,
-            height: `${item.size * 0.6}px`,
-            backgroundColor: item.color,
-            "--drift": `${item.drift}px`,
-            animationDelay: `${item.delay}s`,
-            animationDuration: `${item.duration}s`,
+            left: `${c.left}%`,
+            width: `${c.size}px`,
+            height: `${c.size * 0.6}px`,
+            backgroundColor: c.color,
+            "--drift": `${c.drift}px`,
+            animationDelay: `${c.delay}s`,
+            animationDuration: `${c.duration}s`,
           }}
         />
       ))}
 
-      {snowflakes.map((flake) => (
+      {snowflakes.map((s) => (
         <span
-          key={`sn-${flake.id}`}
-          className="festive-snow"
+          key={`sn-${s.id}`}
+          className="celebration-snow"
           style={{
-            left: `${flake.left}%`,
-            width: `${flake.size}px`,
-            height: `${flake.size}px`,
-            opacity: flake.opacity,
-            animationDelay: `${flake.delay}s`,
-            animationDuration: `${flake.duration}s`,
+            left: `${s.left}%`,
+            width: `${s.size}px`,
+            height: `${s.size}px`,
+            opacity: s.opacity,
+            animationDelay: `${s.delay}s`,
+            animationDuration: `${s.duration}s`,
           }}
         />
       ))}
 
-      {/* ব্যাকগ্রাউন্ডের ওপরে বেলুন ডেকোরেশন */}
-      <div className="top-balloons-decor">
-        <div className="balloon-group">
-          <div className="party-balloon" style={{ "--bal-color": "#ff8fab" }} />
-          <div className="party-balloon" style={{ "--bal-color": "#ffd166" }} />
+      {/* ওপরের বেলুন ডেকোরেশন */}
+      <div className="decor-balloons-row">
+        <div className="balloon-pair">
+          <div className="decor-balloon" style={{ "--b-c": "#ff8fab" }} />
+          <div className="decor-balloon" style={{ "--b-c": "#ffd166" }} />
         </div>
-        <div className="balloon-group">
-          <div className="party-balloon" style={{ "--bal-color": "#c9184a" }} />
-          <div className="party-balloon" style={{ "--bal-color": "#f4acb7" }} />
+        <div className="balloon-pair">
+          <div className="decor-balloon" style={{ "--b-c": "#c9184a" }} />
+          <div className="decor-balloon" style={{ "--b-c": "#f4acb7" }} />
         </div>
       </div>
 
-      {/* উপরের টেক্সট */}
-      <div className="top-prompt-area">
+      {/* উপরের ইন্সট্রাকশন */}
+      <div className="top-instruction-header">
         {stage === "wish" ? (
-          <div key="wish-mode">
-            <h2 className="prompt-title">Make a Wish! ✨</h2>
-            <p className="prompt-sub">
+          <div key="wish-head">
+            <h2 className="instruction-title">Make a Wish! ✨</h2>
+            <p className="instruction-sub">
               Tap the flame on each candle to blow it out.
             </p>
           </div>
         ) : (
-          <div key="cut-mode">
-            <h2 className="prompt-title">
+          <div key="cut-head">
+            <h2 className="instruction-title">
               {isSliced
                 ? "Happy Birthday Celebration! 🎉❄️"
                 : "Swipe to Cut the Cake! 🔪"}
             </h2>
-            <p className="prompt-sub">
+            <p className="instruction-sub">
               {isSliced
-                ? "Tap any of the 4 gift boxes on the marble table!"
+                ? "Tap any gift box on the table to open your surprise!"
                 : "Drag your finger/cursor inside box to slice..."}
             </p>
           </div>
         )}
 
         {stage === "cut" && !isSliced && (
-          <div className="slice-bar-outer">
+          <div className="progress-track">
             <div
-              className="slice-bar-inner"
+              className="progress-fill"
               style={{ width: `${sliceProgress}%` }}
             />
           </div>
         )}
       </div>
 
-      {/* মার্বেল টেবিল, রেফারেন্স স্টাইলের কেক ও ৪টি গিফট বক্স */}
-      <div className="marble-scene-wrap">
-        <div className="marble-tabletop">
-          <div
-            ref={cakeSurfaceRef}
-            className="cake-hero-zone"
-          >
-            <div className="cake-platter" />
+      {/* মাঝখানে কেক + টেবিলের বামে ২টা ও ডানে ২টা গিফট বক্স */}
+      <div className="center-table-stage">
+        <div ref={cakeBoxRef} className="centered-cake-holder">
+          <div className="cake-base-plate" />
 
-            <div className="cake-split-container">
-              {/* ৫টি স্ট্রাইপড মোমবাতি */}
-              <div className="candles-top-bar">
-                {candles.map((candle) => (
-                  <div
-                    key={candle.id}
-                    className="candle-item"
-                    style={{
-                      left: candle.left,
-                      top: candle.top,
-                      "--rod-c": candle.color,
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleBlowCandle(candle.id);
-                    }}
-                  >
-                    <div className="flame-tap-zone">
-                      {candle.lit && <div className="real-flame" />}
-                      {candle.smoking && (
-                        <div className="smoke-plume">
-                          <span className="smoke-ring" />
-                          <span className="smoke-ring r2" />
-                          <span className="smoke-ring r3" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="candle-wick-tiny" />
-                    <div className="candle-rod" />
-                  </div>
-                ))}
-              </div>
-
-              {/* যেখানে কাটা হচ্ছে সেই লাইন */}
-              {stage === "cut" && sliceProgress > 0 && !isSliced && (
+          <div className="cake-main-frame">
+            {/* ৫টি মোমবাতি */}
+            <div className="candles-row-top">
+              {candles.map((candle) => (
                 <div
-                  className="active-cut-seam"
+                  key={candle.id}
+                  className="candle-node"
                   style={{
-                    left: `${cutRatio}%`,
-                    height: `${Math.min(156, (sliceProgress / 100) * 156)}px`,
+                    left: candle.left,
+                    top: candle.top,
+                    "--c-tone": candle.color,
                   }}
-                />
-              )}
-
-              {/* কেকের বাম অংশ (যেখানে কাটা হচ্ছে তার বাম দিক) */}
-              <div
-                className={`cake-half-layer left-piece ${isSliced ? "sliced-apart" : ""}`}
-                style={{ clipPath: leftClip }}
-              >
-                <div className="top-rosette-row">
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                </div>
-                <div className="vanilla-cake-body">
-                  <div className="cake-caption-text">
-                    Happy
-                    <br />
-                    Birthday
-                    <br />♡
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleBlowCandle(candle.id);
+                  }}
+                >
+                  <div className="flame-hit-box">
+                    {candle.lit && <div className="flame-glow" />}
+                    {candle.smoking && (
+                      <div className="smoke-trail">
+                        <span className="smoke-puff-item" />
+                        <span className="smoke-puff-item d2" />
+                        <span className="smoke-puff-item d3" />
+                      </div>
+                    )}
                   </div>
-                  <span className="mini-red-heart" style={{ top: 44, left: 26 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 72, left: 42 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 96, left: 22 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 48, left: 162 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 76, left: 176 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 98, left: 156 }}>♥</span>
+                  <div className="wick-tip" />
+                  <div className="candle-cylinder" />
                 </div>
-                <div className="bottom-rosette-row">
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                </div>
-                <span className="strawberry-berry" style={{ top: -8, left: 46 }} />
-                <span className="strawberry-berry" style={{ top: -14, left: 102 }} />
-              </div>
-
-              {/* কেকের কাটা অংশ (যেখানে কাটা হচ্ছে ঠিক সেই অংশটাই আলাদা হবে) */}
-              <div
-                className={`cake-half-layer right-piece ${isSliced ? "sliced-apart" : ""}`}
-                style={{ clipPath: rightClip }}
-              >
-                <div className="top-rosette-row">
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                </div>
-                <div className="vanilla-cake-body">
-                  <div className="cake-caption-text">
-                    Happy
-                    <br />
-                    Birthday
-                    <br />♡
-                  </div>
-                  <span className="mini-red-heart" style={{ top: 44, left: 26 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 72, left: 42 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 96, left: 22 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 48, left: 162 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 76, left: 176 }}>♥</span>
-                  <span className="mini-red-heart" style={{ top: 98, left: 156 }}>♥</span>
-                </div>
-                <div className="bottom-rosette-row">
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                  <span className="rosette-swirl" />
-                </div>
-                <span className="strawberry-berry" style={{ top: -10, left: 154 }} />
-              </div>
+              ))}
             </div>
-          </div>
 
-          {/* মার্বেল টেবিলের ওপর ৪টি গিফট বক্স */}
-          <div className="gifts-grid-table">
-            {SURPRISE_GIFTS.map((gift, index) => {
+            {/* কাটার সময় হাইলাইট করা অংশ */}
+            {stage === "cut" && sliceProgress > 0 && !isSliced && (
+              <div
+                className="live-cut-zone"
+                style={{
+                  left: `${minCutPct}%`,
+                  width: `${sliceWidthPct}%`,
+                }}
+              />
+            )}
+
+            {/* মূল কেক: কাটা অংশটুকু বাদ দিয়ে বাকি কেক অক্ষত থাকবে */}
+            <div
+              className="cake-part-wrapper"
+              style={
+                isSliced
+                  ? {
+                      clipPath: `polygon(0% 0%, ${minCutPct}% 0%, ${minCutPct}% 100%, 0% 100%, 0% 0%, ${effectiveRightPct}% 0%, 100% 0%, 100% 100%, ${effectiveRightPct}% 100%)`,
+                    }
+                  : undefined
+              }
+            >
+              <div className="cake-crown-icing">
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+              </div>
+
+              <div className="cake-body-shell">
+                <div className="cake-front-label">
+                  Happy
+                  <br />
+                  Birthday
+                  <br />♡
+                </div>
+                <span className="tiny-heart" style={{ top: 40, left: 22 }}>♥</span>
+                <span className="tiny-heart" style={{ top: 68, left: 36 }}>♥</span>
+                <span className="tiny-heart" style={{ top: 92, left: 20 }}>♥</span>
+                <span className="tiny-heart" style={{ top: 44, left: 152 }}>♥</span>
+                <span className="tiny-heart" style={{ top: 72, left: 166 }}>♥</span>
+                <span className="tiny-heart" style={{ top: 94, left: 148 }}>♥</span>
+              </div>
+
+              <div className="cake-skirt-icing">
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+                <span className="swirl-puff" />
+              </div>
+
+              <span className="berry-top" style={{ top: -8, left: 42 }} />
+              <span className="berry-top" style={{ top: -13, left: 96 }} />
+              <span className="berry-top" style={{ top: -9, left: 148 }} />
+            </div>
+
+            {/* ঠিক যেখানে কেটেছো সেই অংশটুকুই আলাদা হয়ে স্লাইস হিসেবে বের হবে */}
+            {isSliced && (
+              <div
+                className="extracted-slice-piece"
+                style={{
+                  left: `${minCutPct}%`,
+                  width: `${sliceWidthPct}%`,
+                  "--slice-dir": sliceDirectionSign,
+                }}
+              >
+                <div className="slice-cream-strip" />
+                <div className="slice-sponge-strip" />
+                <div className="slice-cream-strip" />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* মার্বেল টেবিল: বামে ২টা গিফট, ডানে ২টা গিফট */}
+        <div className="marble-table-surface">
+          <div className="side-gifts-group">
+            {SURPRISE_GIFTS.slice(0, 2).map((gift, i) => {
               const opened = openedGifts.includes(gift.id);
               return (
                 <button
                   key={gift.id}
                   type="button"
-                  className="gift-card-btn"
+                  className="gift-box-trigger"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleOpenGift(gift);
                   }}
                 >
                   <div
-                    className="ribbon-gift-box"
-                    style={{
-                      "--box-bg": gift.boxBg,
-                      "--rib-c": gift.ribbon,
-                    }}
+                    className="mini-gift-cube"
+                    style={{ "--g-bg": gift.boxBg, "--g-rib": gift.ribbon }}
                   >
-                    <span className="ribbon-bow-top">🎀</span>
-                    <div className="ribbon-gift-lid" />
-                    <div className="ribbon-v" />
-                    <div className="ribbon-h" />
+                    <span className="mini-bow">🎀</span>
+                    <div className="mini-gift-lid" />
+                    <div className="mini-rib-v" />
+                    <div className="mini-rib-h" />
                   </div>
-                  <span className="gift-tag-text">
-                    {opened ? "Opened ✓" : `Gift ${index + 1}`}
+                  <span className="mini-gift-caption">
+                    {opened ? "Opened ✓" : `Gift ${i + 1}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="side-gifts-group">
+            {SURPRISE_GIFTS.slice(2, 4).map((gift, i) => {
+              const opened = openedGifts.includes(gift.id);
+              return (
+                <button
+                  key={gift.id}
+                  type="button"
+                  className="gift-box-trigger"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenGift(gift);
+                  }}
+                >
+                  <div
+                    className="mini-gift-cube"
+                    style={{ "--g-bg": gift.boxBg, "--g-rib": gift.ribbon }}
+                  >
+                    <span className="mini-bow">🎀</span>
+                    <div className="mini-gift-lid" />
+                    <div className="mini-rib-v" />
+                    <div className="mini-rib-h" />
+                  </div>
+                  <span className="mini-gift-caption">
+                    {opened ? "Opened ✓" : `Gift ${i + 3}`}
                   </span>
                 </button>
               );
@@ -1117,8 +1154,8 @@ export default function Celebration({ onComplete, onNext }) {
         </div>
       </div>
 
-      {/* সোয়াইপ করার সময় ছুরির ট্রেইল */}
-      {dragTrail.length > 1 && (
+      {/* সোজা কাটার রেখা */}
+      {knifeLine && (
         <svg
           style={{
             position: "absolute",
@@ -1129,32 +1166,33 @@ export default function Celebration({ onComplete, onNext }) {
             zIndex: 35,
           }}
         >
-          <polyline
-            fill="none"
-            stroke="#c9184a"
-            strokeWidth="4"
+          <line
+            x1={knifeLine.x1}
+            y1={knifeLine.y1}
+            x2={knifeLine.x2}
+            y2={knifeLine.y2}
+            stroke="#9b1b30"
+            strokeWidth="3.5"
             strokeLinecap="round"
-            strokeLinejoin="round"
-            points={dragTrail.map((p) => `${p.x},${p.y}`).join(" ")}
-            style={{ filter: "drop-shadow(0 0 6px #fff)" }}
+            style={{ filter: "drop-shadow(0 0 5px #fff)" }}
           />
         </svg>
       )}
 
       {/* নিচের স্ট্যাটাস ও Continue বাটন */}
-      <div className="bottom-controls">
-        <p className="status-summary">
+      <div className="footer-bar-area">
+        <p className="footer-status-text">
           {stage === "wish"
             ? `Candles lit: ${candles.filter((c) => c.lit).length} / ${candles.length} • Gifts opened: ${openedGifts.length}/4`
             : isSliced
-            ? `Gifts opened: ${openedGifts.length}/4 • Confetti & snow active!`
+            ? `Gifts opened: ${openedGifts.length}/4 • Celebration started!`
             : `Slicing: ${Math.round(sliceProgress)}% • Gifts opened: ${openedGifts.length}/4`}
         </p>
 
         {isSliced && (onComplete || onNext) && (
           <button
             type="button"
-            className="continue-celebrate-btn"
+            className="next-step-btn"
             onClick={(e) => {
               e.stopPropagation();
               onComplete ? onComplete() : onNext();
@@ -1165,29 +1203,29 @@ export default function Celebration({ onComplete, onNext }) {
         )}
       </div>
 
-      {/* ফুল-স্ক্রিন সারপ্রাইজ ওভারলে */}
+      {/* সারপ্রাইজ ওভারলে মোডাল */}
       {activeGift && (
         <div
-          className="surprise-overlay"
+          className="modal-backdrop-dim"
           onClick={() => setActiveGift(null)}
         >
           <div
-            className="surprise-modal-box"
+            className="modal-card-panel"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
-              className="close-modal-x"
+              className="modal-x-btn"
               onClick={() => setActiveGift(null)}
               aria-label="Close"
             >
               ✕
             </button>
-            <span className="modal-pill">{activeGift.badge}</span>
-            <div className="modal-emoji">{activeGift.emoji}</div>
-            <h3 className="modal-heading">{activeGift.title}</h3>
-            <p className="modal-body-copy">{activeGift.message}</p>
-            <p className="modal-footnote">{activeGift.extra}</p>
+            <span className="modal-tag">{activeGift.badge}</span>
+            <div className="modal-icon">{activeGift.emoji}</div>
+            <h3 className="modal-title">{activeGift.title}</h3>
+            <p className="modal-desc">{activeGift.message}</p>
+            <p className="modal-note">{activeGift.extra}</p>
           </div>
         </div>
       )}
