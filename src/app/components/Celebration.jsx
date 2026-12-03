@@ -60,7 +60,7 @@ const GIFTS = [
     title: "Drone Light Show",
     droneShowModal: true,
     imageSrc: "/images/droneshot.png",
-    defaultName: "NASIMA",
+    defaultName: "HAPPY BIRTHDAY NASIMA",
   },
 ];
 
@@ -569,12 +569,9 @@ function isPointInPoly(pt, poly) {
 // ==========================================
 function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
   const canvasRef = useRef(null);
-  const fileInputRef = useRef(null);
 
-  const [photoSrc, setPhotoSrc] = useState(initialSrc || "/images/droneshot.png");
-  const [droneName, setDroneName] = useState((initialName || "NASIMA").toUpperCase());
-  const [soundOn, setSoundOn] = useState(false);
-  const [controlsVisible, setControlsVisible] = useState(true);
+  const photoSrc = initialSrc || "/images/droneshot.png";
+  const droneName = (initialName || "HAPPY BIRTHDAY NASIMA").toUpperCase();
 
   const showStateRef = useRef({
     drones: [],
@@ -585,187 +582,10 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     lastLaunchTime: 0,
     startTime: performance.now(),
     portraitBox: { x: 0, y: 0, w: 0, h: 0, faceCy: 0, faceCh: 0 },
-    faceAvgCol: [240, 200, 180],
     width: 0,
     height: 0,
     dpr: 1,
   });
-
-  const audioRef = useRef({
-    ctx: null,
-    master: null,
-    noiseBuf: null,
-  });
-
-  const hideTimerRef = useRef(null);
-
-  // Web Audio Synthesizer for Firecrackers (whistle, hiss, thump, rumble, crackle)
-  const ensureAudio = useCallback(() => {
-    if (audioRef.current.ctx) {
-      if (audioRef.current.ctx.state === "suspended") {
-        audioRef.current.ctx.resume().catch(() => {});
-      }
-      return audioRef.current;
-    }
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    const ctx = new AudioCtx();
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16;
-    comp.ratio.value = 6;
-    const master = ctx.createGain();
-    master.gain.value = 0.7;
-    master.connect(comp);
-    comp.connect(ctx.destination);
-
-    // 2s white noise buffer
-    const len = ctx.sampleRate * 2;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
-
-    audioRef.current = { ctx, master, noiseBuf: buf };
-    return audioRef.current;
-  }, []);
-
-  const playLaunchSound = useCallback(
-    (normX) => {
-      if (!soundOn) return;
-      const au = ensureAudio();
-      if (!au || !au.ctx) return;
-      const { ctx, master, noiseBuf } = au;
-      const now = ctx.currentTime;
-      const panVal = clamp((normX - 0.5) * 1.8, -1, 1);
-
-      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-      if (panner) {
-        panner.pan.value = panVal;
-        panner.connect(master);
-      }
-      const dest = panner || master;
-
-      // 55% sine whistle
-      if (Math.random() < 0.55) {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = "sine";
-        const f0 = 700 + Math.random() * 300;
-        const f1 = 1800 + Math.random() * 900;
-        osc.frequency.setValueAtTime(f0, now);
-        osc.frequency.exponentialRampToValueAtTime(f1, now + 0.95);
-        g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(0.035, now + 0.12);
-        g.gain.exponentialRampToValueAtTime(0.0005, now + 1.0);
-        osc.connect(g);
-        g.connect(dest);
-        osc.start(now);
-        osc.stop(now + 1.02);
-      }
-
-      // Band-pass noise hiss 2.5 -> 5 kHz
-      const src = ctx.createBufferSource();
-      src.buffer = noiseBuf;
-      const bpf = ctx.createBiquadFilter();
-      bpf.type = "bandpass";
-      bpf.frequency.setValueAtTime(2500, now);
-      bpf.frequency.exponentialRampToValueAtTime(5000, now + 0.9);
-      const hg = ctx.createGain();
-      hg.gain.setValueAtTime(0.05, now);
-      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
-      src.connect(bpf);
-      bpf.connect(hg);
-      hg.connect(dest);
-      src.start(now);
-      src.stop(now + 0.96);
-    },
-    [soundOn, ensureAudio]
-  );
-
-  const playBurstSound = useCallback(
-    (normX, normY, isWillow) => {
-      if (!soundOn) return;
-      const au = ensureAudio();
-      if (!au || !au.ctx) return;
-      const { ctx, master, noiseBuf } = au;
-      const delay = 0.04 + (1 - normY) * 0.16;
-      const volScale = clamp(0.65 + normY * 0.35, 0.45, 1);
-      const tStart = ctx.currentTime + delay;
-
-      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-      if (panner) {
-        panner.pan.value = clamp((normX - 0.5) * 1.8, -1, 1);
-        panner.connect(master);
-      }
-      const dest = panner || master;
-
-      // Sine thump 95 -> 38 Hz over 0.45s
-      const thump = ctx.createOscillator();
-      const tg = ctx.createGain();
-      thump.type = "sine";
-      thump.frequency.setValueAtTime(95, tStart);
-      thump.frequency.exponentialRampToValueAtTime(38, tStart + 0.45);
-      tg.gain.setValueAtTime(0.28 * volScale, tStart);
-      tg.gain.exponentialRampToValueAtTime(0.001, tStart + 0.46);
-      thump.connect(tg);
-      tg.connect(dest);
-      thump.start(tStart);
-      thump.stop(tStart + 0.48);
-
-      // Low-pass noise rumble 1200 -> 160 Hz
-      const rSrc = ctx.createBufferSource();
-      rSrc.buffer = noiseBuf;
-      const lpf = ctx.createBiquadFilter();
-      lpf.type = "lowpass";
-      lpf.frequency.setValueAtTime(1200, tStart);
-      lpf.frequency.exponentialRampToValueAtTime(160, tStart + 1.4);
-      const rg = ctx.createGain();
-      rg.gain.setValueAtTime(0.24 * volScale, tStart);
-      rg.gain.exponentialRampToValueAtTime(0.001, tStart + 1.5);
-      rSrc.connect(lpf);
-      lpf.connect(rg);
-      rg.connect(dest);
-      rSrc.start(tStart);
-      rSrc.stop(tStart + 1.55);
-
-      // High-pass crack 0.12s
-      const cSrc = ctx.createBufferSource();
-      cSrc.buffer = noiseBuf;
-      const hpf = ctx.createBiquadFilter();
-      hpf.type = "highpass";
-      hpf.frequency.value = 1800;
-      const cg = ctx.createGain();
-      cg.gain.setValueAtTime(0.22 * volScale, tStart);
-      cg.gain.exponentialRampToValueAtTime(0.001, tStart + 0.12);
-      cSrc.connect(hpf);
-      hpf.connect(cg);
-      cg.connect(dest);
-      cSrc.start(tStart);
-      cSrc.stop(tStart + 0.13);
-
-      // Crackle pops
-      if (isWillow || Math.random() < 0.35) {
-        const popCount = 26 + Math.floor(Math.random() * 28);
-        const popStart = tStart + (isWillow ? 1.4 : 0.8);
-        for (let p = 0; p < popCount; p++) {
-          const pt = popStart + Math.random() * 1.1;
-          const dur = 0.012 + Math.random() * 0.02;
-          const pSrc = ctx.createBufferSource();
-          pSrc.buffer = noiseBuf;
-          const pHpf = ctx.createBiquadFilter();
-          pHpf.type = "highpass";
-          pHpf.frequency.value = 2400;
-          const pg = ctx.createGain();
-          pg.gain.setValueAtTime(0.09 * volScale, pt);
-          pg.gain.exponentialRampToValueAtTime(0.001, pt + dur);
-          pSrc.connect(pHpf);
-          pHpf.connect(pg);
-          pg.connect(dest);
-          pSrc.start(pt, Math.random() * 1.5, dur + 0.01);
-        }
-      }
-    },
-    [soundOn, ensureAudio]
-  );
 
   // Build Skyline Offscreen Canvas
   const buildSkyline = useCallback((W, H, dpr) => {
@@ -777,14 +597,12 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
 
     const horizon = H * 0.965;
 
-    // Faint city glow behind buildings
     const glowGrad = ctx.createLinearGradient(0, H * 0.8, 0, horizon);
     glowGrad.addColorStop(0, "rgba(70, 35, 90, 0)");
     glowGrad.addColorStop(1, "rgba(90, 45, 80, 0.45)");
     ctx.fillStyle = glowGrad;
     ctx.fillRect(0, H * 0.8, W, horizon - H * 0.8);
 
-    // Buildings side by side
     const wFactor = clamp(W / 1100, 0.45, 1);
     let bx = 0;
     while (bx < W) {
@@ -795,13 +613,11 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       ctx.fillStyle = "#030306";
       ctx.fillRect(bx, by, bw + 0.5, bh);
 
-      // 12% antenna
       if (Math.random() < 0.12) {
         const antH = H * 0.025;
         ctx.fillRect(bx + bw * 0.5 - 1, by - antH, 2, antH);
       }
 
-      // Windows on 6x7 px grid, 6% lit
       for (let wy = by + 5; wy < horizon - 5; wy += 7) {
         for (let wx = bx + 4; wx < bx + bw - 4; wx += 6) {
           if (Math.random() < 0.06) {
@@ -816,22 +632,26 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       bx += bw;
     }
 
-    // Solid black below horizon
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, horizon, W, H - horizon + 2);
 
     return off;
   }, []);
 
-  // Process photo + name + crescent moon into Drone particles
+  // Process photo + name + crescent moon into clear Drone particles
   const buildDroneShowData = useCallback((img, W, H, nameStr) => {
     const horizon = H * 0.965;
-    const cleanName = (nameStr || "").trim().toUpperCase().slice(0, 24);
-    const textH = cleanName ? Math.min(H * 0.06, W * 0.1) : 0;
-    const gap = cleanName ? H * 0.02 : 0;
-    const room = horizon - H * (W > H ? 0.14 : 0.11);
+    const rawText = (nameStr || "").trim().toUpperCase();
+    const lines = rawText.includes("NASIMA") && rawText.startsWith("HAPPY BIRTHDAY ")
+      ? ["HAPPY BIRTHDAY", "NASIMA"]
+      : [rawText.slice(0, 26)].filter(Boolean);
 
-    // 1. Copy photo to 360px wide
+    const lineCount = lines.length;
+    const singleLineH = Math.min(H * 0.046, W * 0.068);
+    const textH = lineCount > 0 ? singleLineH * lineCount + (lineCount - 1) * 6 : 0;
+    const gap = lineCount > 0 ? H * 0.018 : 0;
+    const room = horizon - H * (W > H ? 0.12 : 0.09);
+
     const AW = 360;
     const aspect = img.height / Math.max(1, img.width);
     const AH = Math.round(AW * aspect);
@@ -840,10 +660,9 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     off.height = AH;
     const octx = off.getContext("2d");
     octx.drawImage(img, 0, 0, AW, AH);
-    const imgData = octx.getImageData(0, 0, AW, AH);
-    const pixels = imgData.data;
+    const pixels = octx.getImageData(0, 0, AW, AH).data;
 
-    // 2a. Background removal via border sampling + k-means (k=4, 10 iter)
+    // Border background sampling + k-means
     const samples = [];
     const upperRows = Math.floor(AH * 0.62);
     for (let y = 0; y < upperRows; y++) {
@@ -858,6 +677,7 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     }
 
     let centers = [];
+    let tol = 42;
     if (samples.length > 0) {
       for (let k = 0; k < 4; k++) {
         centers.push([...samples[Math.floor((k / 4) * samples.length)]]);
@@ -899,7 +719,7 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
           }
         }
       }
-      // Drop clusters < 10%
+
       const counts = [0, 0, 0, 0];
       const sampleDists = [];
       for (let i = 0; i < samples.length; i++) {
@@ -922,13 +742,11 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
       const validCenters = centers.filter((_, k) => counts[k] >= samples.length * 0.1);
       if (validCenters.length > 0) centers = validCenters;
-
       sampleDists.sort((a, b) => a - b);
       const spread = sampleDists[Math.floor(sampleDists.length * 0.85)] || 24;
-      var tol = clamp(spread * 1.6 + 16, 24, 72);
+      tol = clamp(spread * 1.6 + 16, 24, 72);
     } else {
       centers = [[240, 240, 240]];
-      var tol = 42;
     }
 
     const bgDistGrid = new Float32Array(AW * AH);
@@ -949,7 +767,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       bgDistGrid[i] = minD;
     }
 
-    // Flood fill from 4 borders avoiding protected head oval
     const isBg = new Uint8Array(AW * AH);
     const queue = new Int32Array(AW * AH);
     let qHead = 0,
@@ -959,7 +776,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       if (x < 0 || x >= AW || y < 0 || y >= AH) return;
       const p = y * AW + x;
       if (isBg[p]) return;
-      // Protected oval (50% x, 42% y, radii 13% W, 18% H)
       const ox = (x - AW * 0.5) / (AW * 0.13);
       const oy = (y - AH * 0.42) / (AH * 0.18);
       if (ox * ox + oy * oy <= 1) return;
@@ -993,7 +809,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     const fgRatio = fgCount / (AW * AH);
 
     if (fgRatio < 0.05 || fgRatio > 0.92) {
-      // Fallback soft head-and-shoulders oval
       for (let y = 0; y < AH; y++) {
         for (let x = 0; x < AW; x++) {
           const dx = (x - AW * 0.5) / (AW * 0.36);
@@ -1003,7 +818,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
     }
 
-    // 2b. Face finding in YCbCr
     const skinMask = new Uint8Array(AW * AH);
     const lumaArr = new Float32Array(AW * AH);
     let skinLumList = [];
@@ -1031,7 +845,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     let faceW = AW * 0.34;
     let faceH = faceW * 1.32;
 
-    // Bounding box of bright skin pixels in upper 65%
     let minSx = AW,
       maxSx = 0,
       minSy = AH,
@@ -1059,7 +872,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     const faceRx = faceW * 0.53;
     const faceRy = faceH * 0.53;
 
-    // 2d. Exposure stretch inside subject
     const subjLums = [];
     for (let i = 0; i < AW * AH; i++) if (!isBg[i]) subjLums.push(lumaArr[i]);
     subjLums.sort((a, b) => a - b);
@@ -1067,7 +879,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     const p98 = subjLums[Math.floor(subjLums.length * 0.985)] || 0.95;
     const span = Math.max(0.15, p98 - p2);
 
-    // Average face color
     let fR = 0,
       fG = 0,
       fB = 0,
@@ -1102,15 +913,14 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     }
     const FACE_L = Math.max(0.3, fL);
 
-    // 3. Layout
-    const scale = Math.min((W * 0.9) / AW, (room - textH - gap) / AH);
+    // Clear large portrait layout (like 2nd box clarity)
+    const scale = Math.min((W * 0.92) / AW, (room - textH - gap) / AH);
     const portraitW = AW * scale;
     const portraitH = AH * scale;
     const spare = room - portraitH - gap - textH;
-    const topY = Math.max(H * 0.025, W > H ? spare - H * 0.04 : spare * 0.45);
+    const topY = Math.max(H * 0.02, W > H ? spare - H * 0.03 : spare * 0.35);
     const leftX = (W - portraitW) * 0.5;
 
-    // Bust shape mask
     const inBust = (px, py) => {
       if (px < 0 || px >= AW || py < 0 || py >= AH) return false;
       if (isBg[py * AW + px]) return false;
@@ -1124,25 +934,10 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       return dx * dx + dy * dy <= 1;
     };
 
-    // 4. Drone spacing
-    let skinArea = 0;
-    for (let y = 0; y < AH; y++) {
-      for (let x = 0; x < AW; x++) {
-        if (inBust(x, y) && (inFaceOval(x, y) || skinMask[y * AW + x])) {
-          skinArea++;
-        }
-      }
-    }
-    const sp = Math.max(
-      5,
-      Math.sqrt(
-        (Math.max(400, skinArea) * scale * scale) /
-          (2400 * 0.62 * clamp(portraitW / 900, 0.6, 1))
-      )
-    );
-
+    // High-clarity dense grid spacing so face, hands, and outfit look crisp and recognizable
+    const sp = clamp(Math.min(portraitW, portraitH) / 66, 4.2, 6.2);
     const droneTargets = [];
-    const cellSize = sp * 0.6;
+    const cellSize = sp * 0.58;
     const grid = new Map();
 
     const canPlace = (tx, ty, minDist) => {
@@ -1179,57 +974,29 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     };
 
     const tintColor = (r, g, b, L, isLine) => {
-      let cr = r * 1.35 + 30;
-      let cg = g * 1.35 + 20;
-      let cb = b * 1.35 + 25;
+      let cr = r * 1.25 + 22;
+      let cg = g * 1.25 + 16;
+      let cb = b * 1.25 + 20;
       const mean = (cr + cg + cb) / 3;
-      cr = Math.max(0, mean + (cr - mean) * 1.45);
-      cg = Math.max(0, mean + (cg - mean) * 1.45);
-      cb = Math.max(0, mean + (cb - mean) * 1.45);
+      cr = Math.max(0, mean + (cr - mean) * 1.32);
+      cg = Math.max(0, mean + (cg - mean) * 1.32);
+      cb = Math.max(0, mean + (cb - mean) * 1.32);
       const maxC = Math.max(1, cr, cg, cb);
       cr = (cr / maxC) * 255;
       cg = (cg / maxC) * 255;
       cb = (cb / maxC) * 255;
       if (isLine) {
         return [
-          Math.min(255, Math.round(cr * 0.62 + 255 * 0.3)),
-          Math.min(255, Math.round(cg * 0.62 + 255 * 0.3)),
-          Math.min(255, Math.round(cb * 0.62 + 255 * 0.3)),
+          Math.min(255, Math.round(cr * 0.65 + 255 * 0.25)),
+          Math.min(255, Math.round(cg * 0.65 + 255 * 0.25)),
+          Math.min(255, Math.round(cb * 0.65 + 255 * 0.25)),
         ];
       }
-      const v = Math.min(1, 0.5 + 0.7 * Math.pow(clamp(L, 0.05, 1), 0.9));
+      const v = Math.min(1, 0.55 + 0.65 * Math.pow(clamp(L, 0.08, 1), 0.85));
       return [Math.round(cr * v), Math.round(cg * v), Math.round(cb * v)];
     };
 
-    const photoStep = Math.max(1.2, sp / scale);
-
-    // 4.1 Silhouette along real subject edge
-    for (let py = 2; py < AH - 4; py += photoStep * 0.85) {
-      for (let px = 2; px < AW - 2; px += photoStep * 0.85) {
-        const ix = Math.round(px);
-        const iy = Math.round(py);
-        if (!inBust(ix, iy)) continue;
-        const edge =
-          isBg[iy * AW + Math.max(0, ix - 2)] ||
-          isBg[iy * AW + Math.min(AW - 1, ix + 2)] ||
-          isBg[Math.max(0, iy - 2) * AW + ix];
-        if (!edge) continue;
-
-        const tx = leftX + px * scale;
-        const ty = topY + py * scale;
-        if (!canPlace(tx, ty, sp * 0.92)) continue;
-
-        const sampleX = clamp(Math.round(ix + (faceCx - ix) * 0.08), 0, AW - 1);
-        const idx = (iy * AW + sampleX) * 4;
-        const L = clamp((lumaArr[iy * AW + sampleX] - p2) / span, 0, 1);
-        const col = tintColor(pixels[idx], pixels[idx + 1], pixels[idx + 2], L, true);
-        const fade =
-          0.12 + 0.88 * smoothstep((AH * 0.985 - py) / (AH * 0.2));
-        addDrone(tx, ty, col, false, true, false, fade);
-      }
-    }
-
-    // 4.2 Skin / Face Hex Grid (with gaps for eyes, brows, nostrils, smile)
+    // Full subject structured grid so eyes, smile, hands, and dress read clearly
     const rowStep = sp * 0.866;
     let rowIdx = 0;
     for (let ty = topY; ty < topY + portraitH; ty += rowStep, rowIdx++) {
@@ -1245,19 +1012,13 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         const r = pixels[idx],
           g = pixels[idx + 1],
           b = pixels[idx + 2];
-        const rgbDistFace = Math.hypot(r - fR, g - fG, b - fB);
         const L = clamp((lumaArr[pIdx] - p2) / span, 0, 1);
-        const isSkinPt = onFace || (rgbDistFace < 62 && L > FACE_L * 0.6);
 
-        if (!isSkinPt) continue;
-
-        // Eye / brow / mouth dark feature gaps for sharp facial clarity
         if (onFace) {
           const relY = (py - (faceCy - faceRy)) / (faceRy * 2);
           const isEyeBand = relY > 0.16 && relY < 0.48;
-          if (L < FACE_L * 0.58) {
-            // Eye blink hidden lid drones in eye band
-            if (isEyeBand && Math.random() < 0.35 && canPlace(tx, ty, sp * 0.7)) {
+          if (L < FACE_L * 0.46) {
+            if (isEyeBand && Math.random() < 0.35 && canPlace(tx, ty, sp * 0.72)) {
               const lidCol = tintColor(fR, fG, fB, FACE_L, false);
               addDrone(tx, ty, lidCol, true, false, true, 1);
             }
@@ -1265,51 +1026,19 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
           }
         }
 
-        if (!canPlace(tx, ty, sp * 0.62)) continue;
-        const col = tintColor(r, g, b, L, false);
-        const fade =
-          0.12 + 0.88 * smoothstep((AH * 0.985 - py) / (AH * 0.2));
-        addDrone(tx, ty, col, onFace, false, false, fade);
+        if (!canPlace(tx, ty, sp * 0.78)) continue;
+        const isHairPt = !onFace && L < 0.36;
+        const col = tintColor(r, g, b, L, isHairPt);
+        const fade = 0.25 + 0.75 * smoothstep((AH * 0.985 - py) / (AH * 0.16));
+        addDrone(tx, ty, col, onFace, isHairPt, false, fade);
       }
     }
 
-    // 4.3 Hair & Clothes as Gradient Lines (never filled)
-    const lineCandidates = [];
-    for (let py = 2; py < AH - 2; py += Math.max(1, photoStep * 0.65)) {
-      for (let px = 2; px < AW - 2; px += Math.max(1, photoStep * 0.65)) {
-        const ix = Math.round(px);
-        const iy = Math.round(py);
-        if (!inBust(ix, iy) || inFaceOval(ix, iy)) continue;
-        const pIdx = iy * AW + ix;
-        const gx = Math.abs(lumaArr[pIdx + 1] - lumaArr[pIdx - 1]);
-        const gy = Math.abs(lumaArr[pIdx + AW] - lumaArr[pIdx - AW]);
-        const grad = gx + gy;
-        if (grad > 0.08) {
-          lineCandidates.push({ px, py, ix, iy, grad });
-        }
-      }
-    }
-    lineCandidates.sort((a, b) => b.grad - a.grad);
-    const keepLines = Math.floor(lineCandidates.length * 0.42);
-    for (let i = 0; i < keepLines; i++) {
-      const c = lineCandidates[i];
-      const tx = leftX + c.px * scale;
-      const ty = topY + c.py * scale;
-      if (!canPlace(tx, ty, sp * 0.96)) continue;
-      const pIdx = c.iy * AW + c.ix;
-      const idx = pIdx * 4;
-      const L = clamp((lumaArr[pIdx] - p2) / span, 0, 1);
-      const col = tintColor(pixels[idx], pixels[idx + 1], pixels[idx + 2], L, true);
-      const fade =
-        0.12 + 0.88 * smoothstep((AH * 0.985 - c.py) / (AH * 0.2));
-      addDrone(tx, ty, col, false, L < 0.45, false, fade);
-    }
-
-    // 4.4 Crescent Moon in the sky / above hand (উপরের কোণায় ও হাতের ওপর চাঁদ)
-    const moonCx = leftX + portraitW * 0.2;
-    const moonCy = topY + portraitH * 0.24;
-    const moonR = Math.max(24, Math.min(W, H) * 0.052);
-    const moonStep = Math.max(4.5, sp * 0.78);
+    // Crescent Moon above hand / sky area
+    const moonCx = leftX + portraitW * 0.22;
+    const moonCy = topY + portraitH * 0.22;
+    const moonR = Math.max(22, Math.min(W, H) * 0.048);
+    const moonStep = Math.max(4.2, sp * 0.76);
     for (let my = moonCy - moonR; my <= moonCy + moonR; my += moonStep * 0.86) {
       for (let mx = moonCx - moonR; mx <= moonCx + moonR; mx += moonStep) {
         const dOuter = Math.hypot(mx - moonCx, my - moonCy);
@@ -1318,7 +1047,7 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
           my - (moonCy - moonR * 0.14)
         );
         if (dOuter <= moonR && dInner >= moonR * 0.82) {
-          if (canPlace(mx, my, moonStep * 0.72)) {
+          if (canPlace(mx, my, moonStep * 0.7)) {
             droneTargets.push({
               tx: mx,
               ty: my,
@@ -1334,60 +1063,64 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
     }
 
-    // 4.5 Single-stroke Drone Name underneath portrait
-    if (cleanName && textH > 0) {
-      const unit0 = textH / 6;
-      const totalUnits = cleanName.length * 4 + (cleanName.length - 1) * 1.6;
-      const maxUnitsW = (W * 0.82) / Math.max(1, unit0);
-      const fitScale = totalUnits > maxUnitsW ? maxUnitsW / totalUnits : 1;
-      const unit = unit0 * fitScale;
-      const strW = totalUnits * unit;
-      const startX = (W - strW) * 0.5;
-      const startY = topY + portraitH + gap;
-      const stepLen = 0.78 * unit;
-      const placedNamePts = [];
+    // Single-stroke Drone Text underneath portrait: HAPPY BIRTHDAY / NASIMA
+    if (lines.length > 0 && textH > 0) {
+      const baseUnit = singleLineH / 6;
+      lines.forEach((lineText, lIdx) => {
+        const cleanLine = lineText.trim();
+        if (!cleanLine) return;
+        const totalUnits = cleanLine.length * 4 + (cleanLine.length - 1) * 1.6;
+        const maxUnitsW = (W * 0.88) / Math.max(1, baseUnit);
+        const fitScale = totalUnits > maxUnitsW ? maxUnitsW / totalUnits : 1;
+        const unit = baseUnit * fitScale;
+        const strW = totalUnits * unit;
+        const startX = (W - strW) * 0.5;
+        const startY = topY + portraitH + gap + lIdx * (singleLineH + 6);
+        const stepLen = 0.74 * unit;
+        const placedNamePts = [];
 
-      for (let chIdx = 0; chIdx < cleanName.length; chIdx++) {
-        const ch = cleanName[chIdx];
-        const strokes = GLYPHS[ch];
-        if (!strokes) continue;
-        const ox = startX + chIdx * 5.6 * unit;
-        for (let s = 0; s < strokes.length; s++) {
-          const poly = strokes[s];
-          for (let p = 0; p < poly.length - 1; p++) {
-            const x0 = ox + poly[p][0] * unit;
-            const y0 = startY + poly[p][1] * unit;
-            const x1 = ox + poly[p + 1][0] * unit;
-            const y1 = startY + poly[p + 1][1] * unit;
-            const segLen = Math.hypot(x1 - x0, y1 - y0);
-            const steps = Math.max(1, Math.round(segLen / Math.max(1, stepLen)));
-            for (let k = 0; k <= steps; k++) {
-              const frac = k / steps;
-              const nx = x0 + (x1 - x0) * frac;
-              const ny = y0 + (y1 - y0) * frac;
-              const tooClose = placedNamePts.some(
-                (pt) => Math.hypot(nx - pt.x, ny - pt.y) < stepLen * 0.7
-              );
-              if (!tooClose) {
-                placedNamePts.push({ x: nx, y: ny });
-                droneTargets.push({
-                  tx: nx,
-                  ty: ny,
-                  col: [255, 196, 140],
-                  isFace: false,
-                  isHair: false,
-                  isEye: false,
-                  alphaMul: 1,
-                  isMoon: false,
-                });
+        for (let chIdx = 0; chIdx < cleanLine.length; chIdx++) {
+          const ch = cleanLine[chIdx];
+          const strokes = GLYPHS[ch];
+          if (!strokes) continue;
+          const ox = startX + chIdx * 5.6 * unit;
+          for (let s = 0; s < strokes.length; s++) {
+            const poly = strokes[s];
+            for (let p = 0; p < poly.length - 1; p++) {
+              const x0 = ox + poly[p][0] * unit;
+              const y0 = startY + poly[p][1] * unit;
+              const x1 = ox + poly[p + 1][0] * unit;
+              const y1 = startY + poly[p + 1][1] * unit;
+              const segLen = Math.hypot(x1 - x0, y1 - y0);
+              const steps = Math.max(1, Math.round(segLen / Math.max(1, stepLen)));
+              for (let k = 0; k <= steps; k++) {
+                const frac = k / steps;
+                const nx = x0 + (x1 - x0) * frac;
+                const ny = y0 + (y1 - y0) * frac;
+                const tooClose = placedNamePts.some(
+                  (pt) => Math.hypot(nx - pt.x, ny - pt.y) < stepLen * 0.68
+                );
+                if (!tooClose) {
+                  placedNamePts.push({ x: nx, y: ny });
+                  droneTargets.push({
+                    tx: nx,
+                    ty: ny,
+                    col: lIdx === 1 ? [255, 200, 130] : [255, 165, 195],
+                    isFace: false,
+                    isHair: false,
+                    isEye: false,
+                    alphaMul: 1,
+                    isMoon: false,
+                  });
+                }
               }
             }
           }
         }
-      }
+      });
     }
 
-    // 5. Assign Launch Spots (10 rows behind skyline) & Fibonacci Sphere Globe Points
+    // Launch spots & Fibonacci sphere
     const N = droneTargets.length;
     const sortedByX = [...droneTargets].sort((a, b) => a.tx - b.tx);
     const cols = Math.max(1, Math.ceil(N / 10));
@@ -1401,7 +1134,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       d.phase = Math.random() * Math.PI * 2;
     });
 
-    // Fibonacci sphere
     const spherePts = [];
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < N; i++) {
@@ -1415,7 +1147,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       });
     }
 
-    // Pair bands from top to bottom
     const sortedByY = [...droneTargets].sort((a, b) => a.ty - b.ty);
     const bandCount = Math.max(1, Math.round(Math.sqrt(N) / 1.4));
     const bandSize = Math.ceil(N / bandCount);
@@ -1451,7 +1182,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     };
   }, []);
 
-  // Load image and initialize canvas
   useEffect(() => {
     let cancelled = false;
     const img = new Image();
@@ -1487,16 +1217,15 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     };
   }, [photoSrc, droneName, buildSkyline, buildDroneShowData]);
 
-  // Spawn a firework rocket avoiding the portrait box
   const launchRocket = useCallback((W, H, pBox) => {
     const horizon = H * 0.965;
     const pad = Math.min(W, H) * 0.1;
     let tx = W * (0.04 + Math.random() * 0.92);
-    let ty = horizon * (0.08 + Math.random() * 0.72);
+    let ty = horizon * (0.08 + Math.random() * 0.65);
 
     for (let attempt = 0; attempt < 30; attempt++) {
       const cx = W * (0.04 + Math.random() * 0.92);
-      const cy = horizon * (0.08 + Math.random() * 0.72);
+      const cy = horizon * (0.08 + Math.random() * 0.65);
       const insidePortrait =
         cx > pBox.x - pad &&
         cx < pBox.x + pBox.w + pad &&
@@ -1520,60 +1249,53 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       elapsed: 0,
       dur,
     });
-    playLaunchSound(sx / Math.max(1, W));
-  }, [playLaunchSound]);
+  }, []);
 
-  const burstRocket = useCallback(
-    (x, y, W, H) => {
-      const count = 110 + Math.floor(Math.random() * 80);
-      const baseSpeed = Math.min(W, H) * (0.2 + Math.random() * 0.12);
-      const isRing = Math.random() < 0.3;
-      const isWillow = !isRing && Math.random() < 0.18;
-      const palettes = [
-        [0, 30],
-        [45, 55],
-        [120, 160],
-        [190, 210],
-        [280, 320],
-        [330, 350],
-      ];
-      const pal = palettes[Math.floor(Math.random() * palettes.length)];
-      const hue = pal[0] + Math.random() * (pal[1] - pal[0]);
+  const burstRocket = useCallback((x, y, W, H) => {
+    const count = 110 + Math.floor(Math.random() * 80);
+    const baseSpeed = Math.min(W, H) * (0.18 + Math.random() * 0.1);
+    const isRing = Math.random() < 0.3;
+    const isWillow = !isRing && Math.random() < 0.18;
+    const palettes = [
+      [0, 30],
+      [45, 55],
+      [120, 160],
+      [190, 210],
+      [280, 320],
+      [330, 350],
+    ];
+    const pal = palettes[Math.floor(Math.random() * palettes.length)];
+    const hue = pal[0] + Math.random() * (pal[1] - pal[0]);
 
-      for (let i = 0; i < count; i++) {
-        const ang = isRing
-          ? (i / count) * Math.PI * 2
-          : Math.random() * Math.PI * 2;
-        const spd = isRing
-          ? baseSpeed
-          : baseSpeed * (0.25 + Math.pow(Math.random(), 0.6) * 0.85);
-        showStateRef.current.sparks.push({
-          x,
-          y,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          life: 0,
-          maxLife: isWillow ? 2.6 + Math.random() : 1.3 + Math.random() * 0.9,
-          drag: isWillow ? 1.6 : 1.1,
-          isWillow,
-          hue,
-        });
-      }
-
-      showStateRef.current.flashes.push({
+    for (let i = 0; i < count; i++) {
+      const ang = isRing
+        ? (i / count) * Math.PI * 2
+        : Math.random() * Math.PI * 2;
+      const spd = isRing
+        ? baseSpeed
+        : baseSpeed * (0.25 + Math.pow(Math.random(), 0.6) * 0.85);
+      showStateRef.current.sparks.push({
         x,
         y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
         life: 0,
-        maxLife: 0.6,
-        r: 0.32 * Math.min(W, H),
+        maxLife: isWillow ? 2.6 + Math.random() : 1.3 + Math.random() * 0.9,
+        drag: isWillow ? 1.6 : 1.1,
+        isWillow,
+        hue,
       });
+    }
 
-      playBurstSound(x / Math.max(1, W), y / Math.max(1, H), isWillow);
-    },
-    [playBurstSound]
-  );
+    showStateRef.current.flashes.push({
+      x,
+      y,
+      life: 0,
+      maxLife: 0.6,
+      r: 0.32 * Math.min(W, H),
+    });
+  }, []);
 
-  // Main 60fps Animation Loop (27s loop)
   useEffect(() => {
     let rafId;
     let prevNow = performance.now();
@@ -1597,14 +1319,13 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       const horizon = H * 0.965;
       const loopT = ((now - st.startTime) / 1000) % 27;
 
-      // 1. Sky Gradient (repainted every frame)
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
       skyGrad.addColorStop(0, "#010207");
       skyGrad.addColorStop(1, "#0a0b1a");
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // 2. Fireworks behind drones (additive blending)
+      // Fireworks behind drones
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
@@ -1616,12 +1337,8 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       if ((now - st.lastLaunchTime) / 1000 > launchInterval) {
         st.lastLaunchTime = now;
         launchRocket(W, H, st.portraitBox);
-        if (loopT >= 6 && loopT <= 20 && Math.random() < 0.35) {
-          launchRocket(W, H, st.portraitBox);
-        }
       }
 
-      // Rockets
       for (let i = st.rockets.length - 1; i >= 0; i--) {
         const rk = st.rockets[i];
         rk.elapsed += dt;
@@ -1646,7 +1363,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         }
       }
 
-      // Radial flashes
       for (let i = st.flashes.length - 1; i >= 0; i--) {
         const fl = st.flashes[i];
         fl.life += dt;
@@ -1664,7 +1380,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         ctx.fill();
       }
 
-      // Sparks
       const gravity = H * 0.09;
       for (let i = st.sparks.length - 1; i >= 0; i--) {
         const spk = st.sparks[i];
@@ -1697,10 +1412,10 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
       ctx.restore();
 
-      // 3. Draw Drones (27s continuous phase transitions)
+      // Drones
       const drones = st.drones;
-      const sp = st.sp || 6;
-      const dotR = Math.max(1.4, sp * 0.2);
+      const sp = st.sp || 5;
+      const dotR = Math.max(1.55, sp * 0.24);
       const globe = st.globe;
       const pBox = st.portraitBox;
 
@@ -1711,7 +1426,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       const cosR = Math.cos(rotY);
       const sinR = Math.sin(rotY);
 
-      // Blink timings (mod 15.5)
       const modT = loopT % 15.5;
       const blinkTimes = [1.2, 5.1, 5.45, 9.6, 13.4];
       let blinkFactor = 0;
@@ -1723,7 +1437,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         }
       }
 
-      // Breathing scale & lift while holding
       const breathScale = 1 + 0.007 * Math.sin((Math.PI * 2 * loopT) / 4.8);
       const breathLift = -0.003 * (pBox.h || 200);
 
@@ -1731,7 +1444,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         const d = drones[i];
         const stagger = d.stagger;
 
-        // Globe position
         const gx3 = d.sx * cosR - d.sz * sinR;
         const gz3 = d.sx * sinR + d.sz * cosR;
         const persp = 1 / (1.6 - gz3 * 0.5);
@@ -1739,7 +1451,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         const gy = globe.cy + d.sy * globe.r * persp * 1.25;
         const globeBright = 0.35 + 0.65 * ((gz3 + 1) * 0.5);
 
-        // Portrait alive position
         let px = d.tx;
         let py = d.ty;
         if (loopT >= 4.8 && loopT <= 22.8 && !d.isMoon) {
@@ -1748,7 +1459,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
           px = anchorX + (px - anchorX) * breathScale;
           py = anchorY + (py - anchorY) * breathScale + breathLift;
 
-          // Hair sway
           if (d.isHair) {
             const distOut = smoothstep(
               Math.hypot(
@@ -1775,7 +1485,9 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         if (loopT < 1.2) {
           alpha = 0.5 * smootherstep(clamp((loopT - stagger * 2.5) / 0.5, 0, 1));
         } else if (loopT < 4.0) {
-          const q = smootherstep(clamp(((loopT - 1.2) / 2.8 - stagger) / (1 - stagger), 0, 1));
+          const q = smootherstep(
+            clamp(((loopT - 1.2) / 2.8 - stagger) / (1 - stagger), 0, 1)
+          );
           x = d.lx + (gx - d.lx) * q;
           y = d.ly + (gy - d.ly) * q;
           alpha = 0.5 + (globeBright - 0.5) * q;
@@ -1784,7 +1496,9 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
           y = gy;
           alpha = globeBright;
         } else if (loopT < 8.3) {
-          const q = smootherstep(clamp(((loopT - 4.8) / 3.5 - stagger) / (1 - stagger), 0, 1));
+          const q = smootherstep(
+            clamp(((loopT - 4.8) / 3.5 - stagger) / (1 - stagger), 0, 1)
+          );
           x = gx + (px - gx) * q;
           y = gy + (py - gy) * q;
           alpha = globeBright + (1 - globeBright) * q;
@@ -1793,12 +1507,16 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
           y = py;
           alpha = 1;
         } else if (loopT < 22.8) {
-          const q = smootherstep(clamp(((loopT - 19.3) / 3.5 - stagger) / (1 - stagger), 0, 1));
+          const q = smootherstep(
+            clamp(((loopT - 19.3) / 3.5 - stagger) / (1 - stagger), 0, 1)
+          );
           x = px + (gx - px) * q;
           y = py + (gy - py) * q;
           alpha = 1 + (globeBright - 1) * q;
         } else if (loopT < 26.2) {
-          const q = smootherstep(clamp(((loopT - 22.8) / 3.4 - stagger) / (1 - stagger), 0, 1));
+          const q = smootherstep(
+            clamp(((loopT - 22.8) / 3.4 - stagger) / (1 - stagger), 0, 1)
+          );
           x = gx + (d.lx - gx) * q;
           y = gy + (d.ly - gy) * q;
           alpha = globeBright * (1 - q * 0.5);
@@ -1820,17 +1538,15 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         ctx.arc(x, y, dotR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Bright core (70% mixed toward white)
-        const wr = Math.round(cr + (255 - cr) * 0.7);
-        const wg = Math.round(cg + (255 - cg) * 0.7);
-        const wb = Math.round(cb + (255 - cb) * 0.7);
+        const wr = Math.round(cr + (255 - cr) * 0.65);
+        const wg = Math.round(cg + (255 - cg) * 0.65);
+        const wb = Math.round(cb + (255 - cb) * 0.65);
         ctx.fillStyle = `rgba(${wr}, ${wg}, ${wb}, ${alpha})`;
         ctx.beginPath();
-        ctx.arc(x, y, dotR * 0.58, 0, Math.PI * 2);
+        ctx.arc(x, y, dotR * 0.55, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 4. Skyline drawn on top of everything
       if (st.skylineCanvas) {
         ctx.drawImage(st.skylineCanvas, 0, 0, W, H);
       }
@@ -1843,114 +1559,16 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     return () => cancelAnimationFrame(rafId);
   }, [launchRocket, burstRocket]);
 
-  // Auto-hide controls after 2.8s of inactivity
-  const bumpControls = useCallback(() => {
-    setControlsVisible(true);
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = setTimeout(() => {
-      setControlsVisible(false);
-    }, 2800);
-  }, []);
-
-  useEffect(() => {
-    bumpControls();
-    return () => {
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
-    };
-  }, [bumpControls]);
-
-  const handleReplay = useCallback(() => {
-    showStateRef.current.startTime = performance.now();
-    showStateRef.current.rockets = [];
-    showStateRef.current.sparks = [];
-    bumpControls();
-  }, [bumpControls]);
-
-  const handleSavePng = useCallback(() => {
-    const st = showStateRef.current;
-    const prevStart = st.startTime;
-    // Jump to t = 14s held portrait
-    st.startTime = performance.now() - 14000;
-    const pBox = st.portraitBox;
-    // Add 6 open bursts around portrait
-    for (let k = 0; k < 6; k++) {
-      const ang = (k / 6) * Math.PI * 2;
-      const bx = pBox.faceCx + Math.cos(ang) * Math.max(pBox.w * 0.75, 140);
-      const by = clamp(
-        pBox.faceCy + Math.sin(ang) * Math.max(pBox.h * 0.55, 110),
-        st.height * 0.1,
-        st.height * 0.82
-      );
-      burstRocket(bx, by, st.width, st.height);
-    }
-    setTimeout(() => {
-      if (canvasRef.current) {
-        const link = document.createElement("a");
-        const safeName = (droneName || "portrait").toLowerCase().replace(/\s+/g, "-");
-        link.download = `${safeName}-drone-show.png`;
-        link.href = canvasRef.current.toDataURL("image/png");
-        link.click();
-      }
-      st.startTime = prevStart;
-    }, 60);
-  }, [droneName, burstRocket]);
-
-  const handleNameEdit = useCallback(() => {
-    const next = window.prompt("Enter name for the drone show:", droneName);
-    if (next !== null) {
-      setDroneName(next.trim().toUpperCase().slice(0, 24));
-    }
-    bumpControls();
-  }, [droneName, bumpControls]);
-
-  const handlePhotoUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPhotoSrc(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  // Keyboard shortcuts: U photo, N name, R replay, S save, M sound, Escape close
-  useEffect(() => {
-    const onKey = (e) => {
-      const k = e.key.toLowerCase();
-      if (k === "u") fileInputRef.current?.click();
-      else if (k === "n") handleNameEdit();
-      else if (k === "r") handleReplay();
-      else if (k === "s") handleSavePng();
-      else if (k === "m") {
-        setSoundOn((prev) => {
-          const next = !prev;
-          if (next) ensureAudio();
-          return next;
-        });
-      } else if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [handleNameEdit, handleReplay, handleSavePng, ensureAudio, onClose]);
-
   const handleSkyClick = () => {
-    bumpControls();
     const st = showStateRef.current;
     const loopT = ((performance.now() - st.startTime) / 1000) % 27;
     if (loopT < 4.8) {
-      // Jump straight to reveal (t = 4.8s)
       st.startTime = performance.now() - 4800;
     }
   };
 
   return (
-    <div
-      className="drone-fullscreen-wrap"
-      onMouseMove={bumpControls}
-      onTouchStart={bumpControls}
-    >
+    <div className="drone-fullscreen-wrap">
       <style>{`
         .drone-fullscreen-wrap {
           position: fixed;
@@ -1982,37 +1600,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
           cursor: pointer;
           z-index: 2020;
         }
-        .drone-glass-bar {
-          position: fixed;
-          bottom: 20px;
-          left: 50%;
-          transform: translateX(-50%);
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 8px;
-          border-radius: 999px;
-          background: rgba(10, 10, 18, 0.45);
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          backdrop-filter: blur(10px);
-          z-index: 2020;
-          transition: opacity 0.35s ease;
-        }
-        .drone-pill-btn {
-          width: 42px;
-          height: 42px;
-          border-radius: 50%;
-          border: none;
-          background: rgba(255, 255, 255, 0.08);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          transition: background 0.2s ease;
-        }
-        .drone-pill-btn:hover {
-          background: rgba(255, 255, 255, 0.2);
-        }
       `}</style>
 
       <canvas
@@ -2030,99 +1617,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       >
         ✕
       </button>
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        style={{ display: "none" }}
-        onChange={handlePhotoUpload}
-      />
-
-      <div
-        className="drone-glass-bar"
-        style={{
-          opacity: controlsVisible ? 1 : 0,
-          pointerEvents: controlsVisible ? "auto" : "none",
-        }}
-      >
-        {/* Photo */}
-        <button
-          type="button"
-          className="drone-pill-btn"
-          title="Choose Photo (U)"
-          aria-label="Choose Photo"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffffff">
-            <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
-          </svg>
-        </button>
-
-        {/* Name */}
-        <button
-          type="button"
-          className="drone-pill-btn"
-          title="Edit Name (N)"
-          aria-label="Edit Name"
-          onClick={handleNameEdit}
-        >
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffffff">
-            <path d="M2.5 4v3h5v12h3V7h5V4h-13zm19 5h-9v3h3v7h3v-7h3V9z" />
-          </svg>
-        </button>
-
-        {/* Replay */}
-        <button
-          type="button"
-          className="drone-pill-btn"
-          title="Replay (R)"
-          aria-label="Replay"
-          onClick={handleReplay}
-        >
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffffff">
-            <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z" />
-          </svg>
-        </button>
-
-        {/* Save */}
-        <button
-          type="button"
-          className="drone-pill-btn"
-          title="Save Snapshot (S)"
-          aria-label="Save Snapshot"
-          onClick={handleSavePng}
-        >
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffffff">
-            <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
-          </svg>
-        </button>
-
-        {/* Sound */}
-        <button
-          type="button"
-          className="drone-pill-btn"
-          title="Toggle Sound (M)"
-          aria-label="Toggle Sound"
-          onClick={() => {
-            setSoundOn((prev) => {
-              const next = !prev;
-              if (next) ensureAudio();
-              return next;
-            });
-          }}
-        >
-          {soundOn ? (
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffffff">
-              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
-            </svg>
-          ) : (
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="#ffffff">
-              <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z" />
-            </svg>
-          )}
-        </button>
-      </div>
     </div>
   );
 }
@@ -2390,7 +1884,6 @@ function drawRealisticCakeScene(
   const ryTop = cakeW * 0.165;
   const topY = baseY - cakeH;
 
-  // Plate & Shadow
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(cx, baseY + 12, rxTop + 26, ryTop + 12, 0, 0, Math.PI * 2);
@@ -2627,7 +2120,6 @@ function drawRealisticCakeScene(
     });
   };
 
-  // অফস্ক্রিন ক্যানভাসে মূল কেক এঁকে, যে স্লাইসগুলো কাটা/খাওয়া হয়েছে সেগুলো স্থায়ীভাবে কেটে বাদ দেওয়া
   const offCake = document.createElement("canvas");
   offCake.width = Math.max(1, Math.floor(width));
   offCake.height = Math.max(1, Math.floor(height));
@@ -2654,7 +2146,6 @@ function drawRealisticCakeScene(
 
   ctx.drawImage(offCake, 0, 0);
 
-  // যে ক্যান্ডেলগুলো এখনো কাটা/খাওয়া স্লাইসের ভেতর পড়েনি সেগুলো মূল কেকে থাকবে
   candles.forEach((c, idx) => {
     const mx = width * c.x;
     const flameY = topY - c.h + 2;
@@ -2666,7 +2157,6 @@ function drawRealisticCakeScene(
     }
   });
 
-  // এখনো খাওয়া হয়নি এমন ভাসমান কাটা স্লাইসগুলো আঁকা
   const activeSlices = cutSlices.filter((s) => s.detached && !s.eaten);
   activeSlices.forEach((sl) => {
     ctx.save();
@@ -2726,15 +2216,13 @@ export default function Celebration({ onComplete, onNext }) {
     CANDLE_SPECS.map((c) => ({ ...c, lit: true, smokeStart: null }))
   );
 
-  const [pendingLines, setPendingLines] = useState([]);
   const [activeStroke, setActiveStroke] = useState(null);
   const [cutSlices, setCutSlices] = useState([]);
   const [draggingSliceId, setDraggingSliceId] = useState(null);
   const [statusHint, setStatusHint] = useState(
-    "Draw a circle/loop around a piece, or cut across twice to detach a slice!"
+    "Swipe across any part of the cake once to cut a slice!"
   );
 
-  // নিচের ক্যারেক্টার স্টেট: একবার খাওয়ার পর স্থায়ীভাবে cake2 (1).webp চলতে থাকবে
   const [hasEverEaten, setHasEverEaten] = useState(false);
   const [eatenCount, setEatenCount] = useState(0);
   const [eatToast, setEatToast] = useState("");
@@ -2835,7 +2323,7 @@ export default function Celebration({ onComplete, onNext }) {
     setHasEverEaten(true);
     setEatToast("Yum! Cut another slice anytime to feed more 😋🍰");
     setInteractionMode("cut");
-    setStatusHint("Slice eaten! Cut another piece of the cake or tap Continue Surprise.");
+    setStatusHint("Slice eaten! Swipe once anywhere to cut another piece.");
   };
 
   const handleCanvasClick = (e) => {
@@ -2867,60 +2355,49 @@ export default function Celebration({ onComplete, onNext }) {
     }
   };
 
-  const widthCenterFallback = () => {
-    if (!canvasRef.current) return 150;
-    return canvasRef.current.getBoundingClientRect().width * 0.5;
-  };
-
-  const buildSliceFromStroke = (pts, prevLines) => {
+  // Single-stroke slice builder: works for loops, side cuts, or center cuts in ONE swipe
+  const buildSingleSwipeSlice = (pts) => {
     if (!pts || pts.length < 2) return null;
     const start = pts[0];
     const end = pts[pts.length - 1];
     const closeDist = Math.hypot(end.x - start.x, end.y - start.y);
 
-    if (pts.length >= 8 && closeDist < 48) {
+    if (pts.length >= 6 && closeDist < 55) {
       const cxPoly = pts.reduce((acc, p) => acc + p.x, 0) / pts.length;
-      const dx = cxPoly - widthCenterFallback();
+      const midX = canvasRef.current
+        ? canvasRef.current.getBoundingClientRect().width * 0.5
+        : 150;
+      const dx = cxPoly - midX;
       return {
-        slice: {
-          poly: pts,
-          offsetX: dx >= 0 ? 18 : -18,
-          offsetY: 10,
-          detached: true,
-          eaten: false,
-        },
-        updatedLines: [],
+        poly: pts,
+        offsetX: dx >= 0 ? 18 : -18,
+        offsetY: 10,
+        detached: true,
+        eaten: false,
       };
     }
 
-    const nextLines = [...prevLines, { start, end, pts }];
-    if (nextLines.length >= 2) {
-      const l1 = nextLines[nextLines.length - 2];
-      const l2 = nextLines[nextLines.length - 1];
-      const poly = [l1.start, l1.end, l2.end, l2.start];
-      const mid1X = (l1.start.x + l1.end.x) * 0.5;
-      const mid2X = (l2.start.x + l2.end.x) * 0.5;
-      const mid1Y = (l1.start.y + l1.end.y) * 0.5;
-      const mid2Y = (l2.start.y + l2.end.y) * 0.5;
-      const vx = mid2X - mid1X;
-      const vy = mid2Y - mid1Y;
-      const vLen = Math.hypot(vx, vy) || 1;
+    const vx = end.x - start.x;
+    const vy = end.y - start.y;
+    const len = Math.hypot(vx, vy) || 1;
+    const nx = -vy / len;
+    const ny = vx / len;
+    const halfThick = 15;
+    const pushOut = 18;
 
-      return {
-        slice: {
-          poly,
-          offsetX: (vx / vLen) * 18,
-          offsetY: (vy / vLen) * 18 + 6,
-          detached: true,
-          eaten: false,
-        },
-        updatedLines: [],
-      };
-    }
+    const poly = [
+      { x: start.x + nx * halfThick, y: start.y + ny * halfThick },
+      { x: end.x + nx * halfThick, y: end.y + ny * halfThick },
+      { x: end.x - nx * halfThick, y: end.y - ny * halfThick },
+      { x: start.x - nx * halfThick, y: start.y - ny * halfThick },
+    ];
 
     return {
-      slice: null,
-      updatedLines: nextLines,
+      poly,
+      offsetX: nx * pushOut,
+      offsetY: ny * pushOut + 6,
+      detached: true,
+      eaten: false,
     };
   };
 
@@ -2944,7 +2421,6 @@ export default function Celebration({ onComplete, onNext }) {
     const pt = getCanvasPoint(e);
     if (!pt) return;
 
-    // কাটা স্লাইসের ওপর ধরলে সরাসরি স্লাইস ড্র্যাগ হবে, নতুবা কেক কাটবে
     const hitSlice = findHitDetachedSlice(pt);
     if (hitSlice) {
       sliceDragOffsetRef.current = {
@@ -3012,20 +2488,14 @@ export default function Celebration({ onComplete, onNext }) {
         return acc + Math.hypot(p.x - pts[idx - 1].x, p.y - pts[idx - 1].y);
       }, 0);
 
-      if (totalLen > 24) {
-        const result = buildSliceFromStroke(pts, pendingLines);
-        if (result && result.slice) {
+      if (totalLen > 16) {
+        const sliceObj = buildSingleSwipeSlice(pts);
+        if (sliceObj) {
           const newId = Date.now() + Math.random();
-          setCutSlices((prev) => [...prev, { ...result.slice, id: newId }]);
-          setPendingLines(result.updatedLines);
+          setCutSlices((prev) => [...prev, { ...sliceObj, id: newId }]);
           setPhase("done");
-          setStatusHint("Slice cut! Drag the slice down to feed, or swipe to cut more.");
+          setStatusHint("Slice separated! Drag it down to feed, or swipe again to cut more.");
           spawnCelebration();
-        } else if (result && result.updatedLines) {
-          setPendingLines(result.updatedLines);
-          setStatusHint(
-            "First cut marked! Make another cut across to separate that section, or loop around a piece."
-          );
         }
       }
     }
@@ -3034,7 +2504,6 @@ export default function Celebration({ onComplete, onNext }) {
   const handleResetCake = () => {
     setCandles(CANDLE_SPECS.map((c) => ({ ...c, lit: true, smokeStart: null })));
     setCutSlices([]);
-    setPendingLines([]);
     setActiveStroke(null);
     setDraggingSliceId(null);
     setHasEverEaten(false);
@@ -3575,7 +3044,7 @@ export default function Celebration({ onComplete, onNext }) {
           <>
             <h2 className="guide-main-title">Make a Wish! ✨</h2>
             <p className="guide-sub-text">
-              Tap the flame on each candle to blow it out (or use Cut/Move anytime).
+              Tap the flame on each candle to blow it out (or swipe once to cut anytime).
             </p>
           </>
         )}
@@ -3688,7 +3157,6 @@ export default function Celebration({ onComplete, onNext }) {
         </div>
       </div>
 
-      {/* প্রথমবার খাওয়ানোর পর থেকে নিচের ইমেজ স্থায়ীভাবে cake2 (1).webp হয়ে চলতেই থাকবে */}
       {hasCutAnySlice && (
         <div ref={eaterZoneRef} className="cake-eater-stage">
           <img
@@ -3722,7 +3190,6 @@ export default function Celebration({ onComplete, onNext }) {
         )}
       </div>
 
-      {/* Surprise Box 4: Full-screen Drone Show with NASIMA & Crescent Moon */}
       {selectedGift && selectedGift.droneShowModal && (
         <DroneShowFullscreen
           initialSrc={selectedGift.imageSrc}
@@ -3731,7 +3198,6 @@ export default function Celebration({ onComplete, onNext }) {
         />
       )}
 
-      {/* Gifts 1, 2, 3 Modal */}
       {selectedGift && !selectedGift.droneShowModal && (
         <div className="gift-modal-bg" onClick={() => setSelectedGift(null)}>
           <div
