@@ -64,7 +64,6 @@ const GIFTS = [
   },
 ];
 
-// Point-in-polygon helper
 function isPointInPoly(pt, poly) {
   if (!poly || poly.length < 3) return false;
   let inside = false;
@@ -81,7 +80,6 @@ function isPointInPoly(pt, poly) {
   return inside;
 }
 
-// Living Portrait Grid Reveal (Pure black background, background cells removed, character only)
 function LivingPortraitReveal({ src, replayKey }) {
   const canvasRef = useRef(null);
   const pointerRef = useRef({ x: -999, y: -999, active: false });
@@ -139,7 +137,6 @@ function LivingPortraitReveal({ src, replayKey }) {
         const data = octx.getImageData(0, 0, cols, rows).data;
         pixelSamplingOk = true;
 
-        // বর্ডার পিক্সেল থেকে ব্যাকগ্রাউন্ডের গড় রঙ বের করা
         let bgR = 0,
           bgG = 0,
           bgB = 0,
@@ -163,7 +160,6 @@ function LivingPortraitReveal({ src, replayKey }) {
         const cellW = w / cols;
         const cellH = h / rows;
 
-        // লোকাল কনট্রাস্ট বের করা যাতে সাদা/ধূসর ফ্ল্যাট ব্যাকগ্রাউন্ড বাদ পড়ে আর ডিটেইলড ক্যারেক্টার থাকে
         const lumaGrid = new Float32Array(cols * rows);
         for (let i = 0; i < cols * rows; i++) {
           const rIdx = i * 4;
@@ -196,7 +192,6 @@ function LivingPortraitReveal({ src, replayKey }) {
               Math.abs(luma - lumaGrid[i - cols]) +
               Math.abs(luma - lumaGrid[i + cols]);
 
-            // সাদা/হালকা ধূসর ফ্ল্যাট ব্যাকগ্রাউন্ড রিমুভ করার কড়া ফিল্টার
             const isFlatBrightBg = luma > 0.56 && saturation < 0.24 && localDiff < 0.24;
             const isNeutralWallBg = saturation < 0.18 && diffFromBg < 44 && localDiff < 0.22;
             const isLeftMarginBg = nx < 0.24 && saturation < 0.28;
@@ -213,7 +208,6 @@ function LivingPortraitReveal({ src, replayKey }) {
               continue;
             }
 
-            // শুধু ক্যারেক্টার জোন বা স্পষ্ট রঙিন/ডার্ক ক্যারেক্টার পিক্সেল
             const hasColorOrDetail = saturation >= 0.18 || localDiff >= 0.18 || luma < 0.48;
             if (!hasColorOrDetail) continue;
 
@@ -369,7 +363,6 @@ function LivingPortraitReveal({ src, replayKey }) {
   );
 }
 
-// কেক + মোমবাতি + একাধিক কাটা টুকরো (ক্যান্ডেলসহ) ক্যানভাসে আঁকার ফাংশন
 function drawRealisticCakeScene(
   ctx,
   width,
@@ -390,7 +383,6 @@ function drawRealisticCakeScene(
   const ryTop = cakeW * 0.165;
   const topY = baseY - cakeH;
 
-  // প্লেট ও শ্যাডো
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(cx, baseY + 12, rxTop + 26, ryTop + 12, 0, 0, Math.PI * 2);
@@ -628,14 +620,13 @@ function drawRealisticCakeScene(
     });
   };
 
-  // মূল কেকের বাকি অংশ (যেগুলো detached স্লাইস হিসেবে আলাদা হয়েছে সেগুলো বাদে)
-  const detachedSlices = cutSlices.filter((s) => s.detached);
+  const activeSlices = cutSlices.filter((s) => s.detached && !s.eaten);
 
   ctx.save();
-  if (detachedSlices.length > 0) {
+  if (activeSlices.length > 0) {
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
-    detachedSlices.forEach((sl) => {
+    activeSlices.forEach((sl) => {
       if (sl.poly.length >= 3) {
         ctx.moveTo(sl.poly[0].x, sl.poly[0].y);
         for (let i = 1; i < sl.poly.length; i++) {
@@ -648,11 +639,10 @@ function drawRealisticCakeScene(
   }
   drawCakeCylinder(ctx);
 
-  // মূল কেকের সাথে থাকা ক্যান্ডেলগুলো
   candles.forEach((c, idx) => {
     const mx = width * c.x;
     const flameY = topY - c.h + 2;
-    const insideAnyDetached = detachedSlices.some((sl) =>
+    const insideAnyDetached = activeSlices.some((sl) =>
       isPointInPoly({ x: mx, y: flameY + 12 }, sl.poly)
     );
     if (!insideAnyDetached) {
@@ -661,8 +651,7 @@ function drawRealisticCakeScene(
   });
   ctx.restore();
 
-  // আলাদা হয়ে যাওয়া প্রতিটি স্লাইস ও তার ভেতরের ক্যান্ডেল
-  detachedSlices.forEach((sl) => {
+  activeSlices.forEach((sl) => {
     ctx.save();
     ctx.translate(sl.offsetX, sl.offsetY);
 
@@ -687,7 +676,6 @@ function drawRealisticCakeScene(
     ctx.stroke();
     ctx.restore();
 
-    // এই স্লাইসের ওপর থাকা ক্যান্ডেলগুলো স্লাইসের সাথেই সরবে
     candles.forEach((c, idx) => {
       const mx = width * c.x;
       const flameY = topY - c.h + 2;
@@ -699,7 +687,6 @@ function drawRealisticCakeScene(
     ctx.restore();
   });
 
-  // কাটার রেখা বা লুপ প্রিভিউ আঁকা
   if (activeStroke && activeStroke.length > 1) {
     ctx.save();
     ctx.beginPath();
@@ -716,21 +703,25 @@ function drawRealisticCakeScene(
 }
 
 export default function Celebration({ onComplete, onNext }) {
-  const [phase, setPhase] = useState("wish"); // 'wish' -> 'cut' -> 'done'
-  const [interactionMode, setInteractionMode] = useState("cut"); // 'cut' | 'move'
+  const [phase, setPhase] = useState("wish");
+  const [interactionMode, setInteractionMode] = useState("cut");
   const [candles, setCandles] = useState(
     CANDLE_SPECS.map((c) => ({ ...c, lit: true, smokeStart: null }))
   );
 
-  // pendingCutLines: একক সোজা/মাঝখানের কাট (আলাদা হয় না যতক্ষণ না দ্বিতীয় কাট/লুপ দিয়ে ঘেরা হয়)
-  // cutSlices: [{ id, poly, offsetX, offsetY, detached }]
   const [pendingLines, setPendingLines] = useState([]);
   const [activeStroke, setActiveStroke] = useState(null);
+  // cutSlices: [{ id, poly, offsetX, offsetY, detached, eaten }]
   const [cutSlices, setCutSlices] = useState([]);
   const [draggingSliceId, setDraggingSliceId] = useState(null);
   const [statusHint, setStatusHint] = useState(
     "Draw a circle/loop around a piece, or cut across twice to detach a slice!"
   );
+
+  // নিচের কেক-খাবার ক্যারেক্টারের স্টেট
+  const [characterEating, setCharacterEating] = useState(false);
+  const [eatenCount, setEatenCount] = useState(0);
+  const [eatToast, setEatToast] = useState("");
 
   const [openedIds, setOpenedIds] = useState([]);
   const [selectedGift, setSelectedGift] = useState(null);
@@ -738,8 +729,10 @@ export default function Celebration({ onComplete, onNext }) {
   const [particles, setParticles] = useState([]);
 
   const canvasRef = useRef(null);
+  const eaterZoneRef = useRef(null);
   const strokeRef = useRef([]);
   const sliceDragOffsetRef = useRef({ x: 0, y: 0 });
+  const eatTimerRef = useRef(null);
 
   const spawnCelebration = useCallback(() => {
     const palette = ["#ff4d8d", "#ffd166", "#c9184a", "#ffffff", "#ff8fab", "#a8dadc"];
@@ -790,16 +783,60 @@ export default function Celebration({ onComplete, onNext }) {
     return () => cancelAnimationFrame(rafId);
   }, [candles, activeStroke, cutSlices, draggingSliceId]);
 
+  useEffect(() => {
+    return () => {
+      if (eatTimerRef.current) clearTimeout(eatTimerRef.current);
+    };
+  }, []);
+
   const getCanvasPoint = (e) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const touch = e.touches?.[0] || e.changedTouches?.[0];
+    const clientX = touch ? touch.clientX : e.clientX;
+    const clientY = touch ? touch.clientY : e.clientY;
     return {
       x: clientX - rect.left,
       y: clientY - rect.top,
+      clientX,
+      clientY,
     };
+  };
+
+  // স্লাইসটা নিচের ক্যারেক্টারের কাছে নেওয়া হয়েছে কি না তা চেক করা
+  const checkSliceReachedEater = (clientX, clientY) => {
+    const zone = eaterZoneRef.current;
+    const canvas = canvasRef.current;
+    if (!zone || !canvas) return false;
+    const zRect = zone.getBoundingClientRect();
+    const cRect = canvas.getBoundingClientRect();
+
+    // পয়েন্টারের স্ক্রিন কোঅর্ডিনেট অথবা স্লাইস সেন্টারের আনুমানিক কোঅর্ডিনেট
+    const px = clientX;
+    const py = clientY;
+
+    const nearVertical = py >= zRect.top - 58 && py <= zRect.bottom + 36;
+    const nearHorizontal = px >= zRect.left - 55 && px <= zRect.right + 55;
+    // নিচের দিকে ক্যানভাসের নিচের প্রান্ত পেরিয়ে গেলেও ক্যারেক্টারের কাছে চলে গেছে ধরা হবে
+    const draggedDownToEater = py > cRect.bottom - 10 && nearHorizontal;
+
+    return (nearVertical && nearHorizontal) || draggedDownToEater;
+  };
+
+  const triggerSliceEaten = (sliceId) => {
+    setCutSlices((prev) =>
+      prev.map((s) => (s.id === sliceId ? { ...s, eaten: true } : s))
+    );
+    setEatenCount((c) => c + 1);
+    setCharacterEating(true);
+    setEatToast("Nom nom! Cake slice eaten 😋🍰");
+    setStatusHint("Slice eaten! Cut another piece or tap Continue Surprise.");
+
+    if (eatTimerRef.current) clearTimeout(eatTimerRef.current);
+    eatTimerRef.current = setTimeout(() => {
+      setCharacterEating(false);
+    }, 1500);
   };
 
   const handleCanvasClick = (e) => {
@@ -831,27 +868,32 @@ export default function Celebration({ onComplete, onNext }) {
     }
   };
 
-  // ফ্রি-হ্যান্ড স্ট্রোক থেকে গোল/লুপ বা দুটি কাটের মধ্যবর্তী অংশ পলিগন হিসেবে তৈরি করা
+  const widthCenterFallback = () => {
+    if (!canvasRef.current) return 150;
+    return canvasRef.current.getBoundingClientRect().width * 0.5;
+  };
+
   const buildSliceFromStroke = (pts, prevLines) => {
     if (!pts || pts.length < 2) return null;
     const start = pts[0];
     const end = pts[pts.length - 1];
     const closeDist = Math.hypot(end.x - start.x, end.y - start.y);
 
-    // ১) গোল করে ঘুরিয়ে কাটলে (শুরু ও শেষ কাছাকাছি এলে) সেই গোল অংশই আলাদা হবে
     if (pts.length >= 8 && closeDist < 48) {
       const cxPoly = pts.reduce((acc, p) => acc + p.x, 0) / pts.length;
-      const cyPoly = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
       const dx = cxPoly - widthCenterFallback();
       return {
-        poly: pts,
-        offsetX: dx >= 0 ? 18 : -18,
-        offsetY: 10,
-        detached: true,
+        slice: {
+          poly: pts,
+          offsetX: dx >= 0 ? 18 : -18,
+          offsetY: 10,
+          detached: true,
+          eaten: false,
+        },
+        updatedLines: [],
       };
     }
 
-    // ২) মাঝখান দিয়ে একবার সোজা/বক্র কাটলে সাথে সাথে আলাদা হবে না; আরেকটি কাট দিলে ২ কাটের মাঝের অংশ আলাদা হবে
     const nextLines = [...prevLines, { start, end, pts }];
     if (nextLines.length >= 2) {
       const l1 = nextLines[nextLines.length - 2];
@@ -871,6 +913,7 @@ export default function Celebration({ onComplete, onNext }) {
           offsetX: (vx / vLen) * 18,
           offsetY: (vy / vLen) * 18 + 6,
           detached: true,
+          eaten: false,
         },
         updatedLines: [],
       };
@@ -882,15 +925,10 @@ export default function Celebration({ onComplete, onNext }) {
     };
   };
 
-  const widthCenterFallback = () => {
-    if (!canvasRef.current) return 150;
-    return canvasRef.current.getBoundingClientRect().width * 0.5;
-  };
-
   const findHitDetachedSlice = (pt) => {
     for (let i = cutSlices.length - 1; i >= 0; i--) {
       const s = cutSlices[i];
-      if (!s.detached) continue;
+      if (!s.detached || s.eaten) continue;
       const shiftedPoly = s.poly.map((p) => ({
         x: p.x + s.offsetX,
         y: p.y + s.offsetY,
@@ -907,20 +945,37 @@ export default function Celebration({ onComplete, onNext }) {
     const pt = getCanvasPoint(e);
     if (!pt) return;
 
-    // Move মোডে থাকলে অথবা কাটা টুকরোয় ক্লিক করলে টুকরো সরানো যাবে
-    if (interactionMode === "move") {
-      const hit = findHitDetachedSlice(pt);
-      if (hit) {
-        sliceDragOffsetRef.current = {
-          x: pt.x - hit.offsetX,
-          y: pt.y - hit.offsetY,
-        };
-        setDraggingSliceId(hit.id);
-        return;
-      }
+    // যেকোনো মোডে কাটা স্লাইস ধরলে সাথে সাথে সেটা সরানো ও নিচে নিয়ে খাওয়ানো যাবে
+    const hitSlice = findHitDetachedSlice(pt);
+    if (hitSlice && (interactionMode === "move" || e.shiftKey)) {
+      sliceDragOffsetRef.current = {
+        x: pt.x - hitSlice.offsetX,
+        y: pt.y - hitSlice.offsetY,
+      };
+      setDraggingSliceId(hitSlice.id);
+      return;
+    }
+
+    if (interactionMode === "move" && hitSlice) {
+      sliceDragOffsetRef.current = {
+        x: pt.x - hitSlice.offsetX,
+        y: pt.y - hitSlice.offsetY,
+      };
+      setDraggingSliceId(hitSlice.id);
+      return;
     }
 
     if (interactionMode === "cut") {
+      // কাটা স্লাইসের ওপর ট্যাপ করলে অটো Move মোডে গিয়ে ড্র্যাগ করা যাবে
+      if (hitSlice) {
+        setInteractionMode("move");
+        sliceDragOffsetRef.current = {
+          x: pt.x - hitSlice.offsetX,
+          y: pt.y - hitSlice.offsetY,
+        };
+        setDraggingSliceId(hitSlice.id);
+        return;
+      }
       strokeRef.current = [pt];
       setActiveStroke([pt]);
     }
@@ -942,6 +997,13 @@ export default function Celebration({ onComplete, onNext }) {
             : s
         )
       );
+
+      // নিচের ক্যারেক্টারের কাছে নিয়ে গেলে কেক খেয়ে ফেলবে এবং স্লাইস চলে যাবে
+      if (checkSliceReachedEater(pt.clientX, pt.clientY)) {
+        const eatenId = draggingSliceId;
+        setDraggingSliceId(null);
+        triggerSliceEaten(eatenId);
+      }
       return;
     }
 
@@ -973,29 +1035,19 @@ export default function Celebration({ onComplete, onNext }) {
 
       if (totalLen > 24) {
         const result = buildSliceFromStroke(pts, pendingLines);
-        if (result) {
-          if (result.detached && result.poly) {
-            const newId = Date.now() + Math.random();
-            setCutSlices((prev) => [...prev, { ...result.slice, id: newId }]);
-            setPendingLines([]);
-            setPhase("done");
-            setInteractionMode("move");
-            setStatusHint("Piece cut! Drag the cut piece anywhere or switch to Cut again.");
-            spawnCelebration();
-          } else if (result.slice) {
-            const newId = Date.now() + Math.random();
-            setCutSlices((prev) => [...prev, { ...result.slice, id: newId }]);
-            setPendingLines(result.updatedLines);
-            setPhase("done");
-            setInteractionMode("move");
-            setStatusHint("Slice detached! Drag it anywhere or cut another piece.");
-            spawnCelebration();
-          } else {
-            setPendingLines(result.updatedLines);
-            setStatusHint(
-              "First cut marked! Make another cut across to separate that section, or loop around a piece."
-            );
-          }
+        if (result && result.slice) {
+          const newId = Date.now() + Math.random();
+          setCutSlices((prev) => [...prev, { ...result.slice, id: newId }]);
+          setPendingLines(result.updatedLines);
+          setPhase("done");
+          setInteractionMode("move");
+          setStatusHint("Slide the cut cake down to the character below to eat it!");
+          spawnCelebration();
+        } else if (result && result.updatedLines) {
+          setPendingLines(result.updatedLines);
+          setStatusHint(
+            "First cut marked! Make another cut across to separate that section, or loop around a piece."
+          );
         }
       }
     }
@@ -1007,6 +1059,8 @@ export default function Celebration({ onComplete, onNext }) {
     setPendingLines([]);
     setActiveStroke(null);
     setDraggingSliceId(null);
+    setCharacterEating(false);
+    setEatToast("");
     setPhase("wish");
     setInteractionMode("cut");
     setStatusHint("Tap the flame on each candle to blow it out.");
@@ -1024,6 +1078,8 @@ export default function Celebration({ onComplete, onNext }) {
 
   const leftGifts = GIFTS.filter((g) => g.side === "left");
   const rightGifts = GIFTS.filter((g) => g.side === "right");
+  const hasCutAnySlice = cutSlices.some((s) => s.detached);
+  const activeDetachedCount = cutSlices.filter((s) => s.detached && !s.eaten).length;
 
   return (
     <div className="ref-scene-root">
@@ -1040,7 +1096,7 @@ export default function Celebration({ onComplete, onNext }) {
           background:
             linear-gradient(145deg, rgba(255, 246, 225, 0.35) 0%, transparent 45%),
             linear-gradient(180deg, #ead8c8 0%, #dfc3ae 52%, #d3b29b 100%);
-          overflow: hidden;
+          overflow-x: hidden;
           user-select: none;
           -webkit-user-select: none;
           font-family: Georgia, "Times New Roman", serif;
@@ -1146,7 +1202,7 @@ export default function Celebration({ onComplete, onNext }) {
           width: 100%;
           max-width: 920px;
           margin: auto;
-          padding: 28px 10px 18px;
+          padding: 24px 10px 16px;
           border-radius: 22px;
           background:
             radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.72), transparent 68%),
@@ -1171,7 +1227,7 @@ export default function Celebration({ onComplete, onNext }) {
         @media (max-width: 640px) {
           .center-table-area {
             grid-template-columns: 78px 1fr 78px;
-            padding: 18px 6px 14px;
+            padding: 16px 6px 12px;
             gap: 4px;
           }
         }
@@ -1272,7 +1328,7 @@ export default function Celebration({ onComplete, onNext }) {
         .cake-canvas-holder {
           position: relative;
           width: 100%;
-          height: 265px;
+          height: 245px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1284,6 +1340,49 @@ export default function Celebration({ onComplete, onNext }) {
           width: 100%;
           height: 100%;
           display: block;
+        }
+
+        /* কেক কাটার পর নিচে আসা ক্যারেক্টার খাওয়ার বক্স */
+        .cake-eater-stage {
+          position: relative;
+          width: 100%;
+          max-width: 420px;
+          margin: 10px auto 4px;
+          padding: 10px 16px 12px;
+          border-radius: 20px;
+          background: rgba(255, 251, 246, 0.92);
+          border: 1.5px solid rgba(155, 24, 46, 0.25);
+          box-shadow: 0 8px 20px rgba(55, 28, 18, 0.14);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          z-index: 16;
+          animation: eaterPopIn 0.35s ease-out;
+        }
+
+        @keyframes eaterPopIn {
+          from { opacity: 0; transform: translateY(12px) scale(0.96); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .cake-eater-img {
+          width: 112px;
+          height: 112px;
+          object-fit: contain;
+          border-radius: 14px;
+          transition: transform 0.2s ease;
+        }
+
+        .cake-eater-img.eating {
+          transform: scale(1.08);
+        }
+
+        .cake-eater-caption {
+          margin-top: 5px;
+          font-size: 0.8rem;
+          font-weight: 700;
+          color: #6b1924;
+          text-align: center;
         }
 
         .bottom-bar {
@@ -1611,11 +1710,29 @@ export default function Celebration({ onComplete, onNext }) {
         </div>
       </div>
 
+      {/* কেক কাটার পর নিচে আসা ক্যারেক্টার: স্লাইস কাছে আনলে cake2 (1).webp হয়ে কেক খেয়ে ফেলবে */}
+      {hasCutAnySlice && (
+        <div ref={eaterZoneRef} className="cake-eater-stage">
+          <img
+            src={characterEating ? "/images/cake2 (1).webp" : "/images/cake (1).webp"}
+            alt="Cake eating character"
+            className={`cake-eater-img ${characterEating ? "eating" : ""}`}
+          />
+          <div className="cake-eater-caption">
+            {characterEating
+              ? eatToast || "Eating the slice 😋"
+              : activeDetachedCount > 0
+              ? "Slide a cut cake slice down here to feed!"
+              : `Slices eaten: ${eatenCount} 🎉`}
+          </div>
+        </div>
+      )}
+
       <div className="bottom-bar">
         <p className="bottom-status-txt">
           {phase === "wish"
             ? `Candles lit: ${candles.filter((c) => c.lit).length} / ${candles.length} • Gifts opened: ${openedIds.length}/4`
-            : `Slices cut: ${cutSlices.filter((s) => s.detached).length} • Gifts opened: ${openedIds.length}/4`}
+            : `Slices active: ${activeDetachedCount} • Eaten: ${eatenCount} • Gifts opened: ${openedIds.length}/4`}
         </p>
 
         {phase === "done" && (onComplete || onNext) && (
