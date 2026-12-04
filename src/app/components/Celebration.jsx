@@ -16,11 +16,11 @@ const GIFTS = [
     label: "Gift 1",
     color: "#f2b5b5",
     ribbon: "#ffffff",
-    badge: "SURPRISE 01 • SUNFLOWER POINT-LINES",
-    emoji: "🌻",
-    title: "Growing Sunflowers For You",
-    sunflowerGrowModal: true,
-    note: "Grows from the base into blooming sunflowers and sways gently in motion.",
+    badge: "SURPRISE 01 • LILIUM ORIENTALIS",
+    emoji: "🌸",
+    title: "3D Botanical Lily Bouquet For You",
+    lilyBouquetModal: true,
+    note: "Grows from stems & leaves into blooming Oriental Lilies with 3D wireframe & SSS petals.",
   },
   {
     id: 2,
@@ -537,13 +537,13 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function smoothstep(x) {
-  const t = clamp(x, 0, 1);
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / Math.max(1e-8, edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
 }
 
-function smootherstep(x) {
-  const t = clamp(x, 0, 1);
+function smootherstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / Math.max(1e-8, edge1 - edge0), 0, 1);
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
@@ -563,10 +563,1066 @@ function isPointInPoly(pt, poly) {
   return inside;
 }
 
-// ==========================================
-// GIFT 1: SUNFLOWER POINT-LINES GROW & MOVE
-// ==========================================
-function SunflowerGrowCanvas({ replayKey }) {
+// ============================================================================
+// GIFT 1: 3D BOTANICAL LILY BOUQUET (LILIUM ORIENTALIS)
+// ============================================================================
+function v3Add(a, b) {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+function v3Sub(a, b) {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+function v3Scale(a, s) {
+  return [a[0] * s, a[1] * s, a[2] * s];
+}
+function v3Dot(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+function v3Cross(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+function v3Norm(a) {
+  const n = Math.hypot(a[0], a[1], a[2]);
+  if (n < 1e-8) return [0, 1, 0];
+  return [a[0] / n, a[1] / n, a[2] / n];
+}
+function mat3MulVec(M, v) {
+  return [
+    M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2],
+    M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2],
+    M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2],
+  ];
+}
+function mat3MulMat(A, B) {
+  const out = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      out[r][c] = A[r][0] * B[0][c] + A[r][1] * B[1][c] + A[r][2] * B[2][c];
+    }
+  }
+  return out;
+}
+function rotXMat(angle) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return [
+    [1, 0, 0],
+    [0, c, -s],
+    [0, s, c],
+  ];
+}
+function rotYMat(angle) {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return [
+    [c, 0, s],
+    [0, 1, 0],
+    [-s, 0, c],
+  ];
+}
+function buildBasisFromDir(direction) {
+  const yAxis = v3Norm(direction);
+  let upHint = [0, 1, 0];
+  if (Math.abs(v3Dot(yAxis, upHint)) > 0.95) {
+    upHint = [0, 0, 1];
+  }
+  const xAxis = v3Norm(v3Cross(upHint, yAxis));
+  const zAxis = v3Norm(v3Cross(xAxis, yAxis));
+  return [
+    [xAxis[0], yAxis[0], zAxis[0]],
+    [xAxis[1], yAxis[1], zAxis[1]],
+    [xAxis[2], yAxis[2], zAxis[2]],
+  ];
+}
+function evalCubicBezierPts(p0, p1, p2, p3, Nu) {
+  const pos = [];
+  const tan = [];
+  for (let i = 0; i < Nu; i++) {
+    const u = i / Math.max(1, Nu - 1);
+    const om = 1 - u;
+    const c0 = om * om * om;
+    const c1 = 3 * om * om * u;
+    const c2 = 3 * om * u * u;
+    const c3 = u * u * u;
+    pos.push([
+      c0 * p0[0] + c1 * p1[0] + c2 * p2[0] + c3 * p3[0],
+      c0 * p0[1] + c1 * p1[1] + c2 * p2[1] + c3 * p3[1],
+      c0 * p0[2] + c1 * p1[2] + c2 * p2[2] + c3 * p3[2],
+    ]);
+
+    const t0 = 3 * om * om;
+    const t1 = 6 * om * u;
+    const t2 = 3 * u * u;
+    tan.push([
+      t0 * (p1[0] - p0[0]) + t1 * (p2[0] - p1[0]) + t2 * (p3[0] - p2[0]),
+      t0 * (p1[1] - p0[1]) + t1 * (p2[1] - p1[1]) + t2 * (p3[1] - p2[1]),
+      t0 * (p1[2] - p0[2]) + t1 * (p2[2] - p1[2]) + t2 * (p3[2] - p2[2]),
+    ]);
+  }
+  return { pos, tan };
+}
+function computeBishopFramePts(T) {
+  const Nu = T.length;
+  const N1 = new Array(Nu);
+  const N2 = new Array(Nu);
+  const t0 = T[0];
+  let ref = [0, 0, 1];
+  if (Math.abs(v3Dot(t0, ref)) > 0.9) ref = [1, 0, 0];
+  let n1 = v3Norm(v3Cross(t0, ref));
+  let n2 = v3Cross(t0, n1);
+  N1[0] = n1;
+  N2[0] = n2;
+
+  for (let i = 1; i < Nu; i++) {
+    const ti = T[i];
+    const dotVal = v3Dot(n1, ti);
+    let proj = [n1[0] - dotVal * ti[0], n1[1] - dotVal * ti[1], n1[2] - dotVal * ti[2]];
+    let normN1 = Math.hypot(proj[0], proj[1], proj[2]);
+    if (normN1 < 1e-6) {
+      proj = v3Cross(ti, n2);
+      normN1 = Math.hypot(proj[0], proj[1], proj[2]);
+    }
+    n1 = [proj[0] / Math.max(1e-8, normN1), proj[1] / Math.max(1e-8, normN1), proj[2] / Math.max(1e-8, normN1)];
+    n2 = v3Cross(ti, n1);
+    N1[i] = n1;
+    N2[i] = n2;
+  }
+  return { N1, N2 };
+}
+
+function createLilyElement(spec) {
+  const {
+    kind,
+    P,
+    P_closed = null,
+    C,
+    uGrid,
+    vGrid,
+    wireT0,
+    wireT1,
+    surfT0,
+    surfT1,
+    sssStrength = 0.35,
+    specStrength = 0.25,
+    shininess = 18.0,
+    wireColor = [0.95, 0.78, 0.55],
+    wireStrideU = 4,
+    wireStrideV = 3,
+    isPetal = false,
+    papillae = [],
+  } = spec;
+
+  const Nu = P.length;
+  const Nv = P[0].length;
+  const effUGrid = new Float32Array((Nu - 1) * (Nv - 1));
+  const baseCGrid = new Array((Nu - 1) * (Nv - 1));
+
+  for (let i = 0; i < Nu - 1; i++) {
+    for (let j = 0; j < Nv - 1; j++) {
+      const uQ = 0.25 * (uGrid[i][j] + uGrid[i + 1][j] + uGrid[i + 1][j + 1] + uGrid[i][j + 1]);
+      const vQ =
+        0.25 *
+        (Math.abs(vGrid[i][j]) +
+          Math.abs(vGrid[i + 1][j]) +
+          Math.abs(vGrid[i + 1][j + 1]) +
+          Math.abs(vGrid[i][j + 1]));
+      effUGrid[i * (Nv - 1) + j] = 0.85 * uQ + 0.15 * vQ;
+      const c00 = C[i][j],
+        c10 = C[i + 1][j],
+        c11 = C[i + 1][j + 1],
+        c01 = C[i][j + 1];
+      baseCGrid[i * (Nv - 1) + j] = [
+        0.25 * (c00[0] + c10[0] + c11[0] + c01[0]),
+        0.25 * (c00[1] + c10[1] + c11[1] + c01[1]),
+        0.25 * (c00[2] + c10[2] + c11[2] + c01[2]),
+      ];
+    }
+  }
+
+  return {
+    kind,
+    P,
+    P_closed,
+    Nu,
+    Nv,
+    effUGrid,
+    baseCGrid,
+    wireT0,
+    wireT1,
+    surfT0,
+    surfT1,
+    sssStrength,
+    specStrength,
+    shininess,
+    wireColor,
+    wireStrideU,
+    wireStrideV,
+    isPetal,
+    papillae,
+  };
+}
+
+function generateLilyStemTube(p0, p1, p2, p3, rBase, rTip, Nu, Nv, colBase, colTip, wireT0, wireT1, surfT0, surfT1) {
+  const { pos, tan } = evalCubicBezierPts(p0, p1, p2, p3, Nu);
+  const T = tan.map((t) => v3Norm(t));
+  const { N1, N2 } = computeBishopFramePts(T);
+
+  const P = new Array(Nu);
+  const C = new Array(Nu);
+  const uGrid = new Array(Nu);
+  const vGrid = new Array(Nu);
+
+  for (let i = 0; i < Nu; i++) {
+    const u = i / Math.max(1, Nu - 1);
+    let r = rBase * (1 - u) + rTip * u;
+    if (u > 0.9) {
+      r *= 1 + 0.25 * smoothstep(0.9, 1.0, u);
+    }
+    const baseC = [
+      (1 - u) * colBase[0] + u * colTip[0],
+      (1 - u) * colBase[1] + u * colTip[1],
+      (1 - u) * colBase[2] + u * colTip[2],
+    ];
+
+    P[i] = new Array(Nv);
+    C[i] = new Array(Nv);
+    uGrid[i] = new Array(Nv);
+    vGrid[i] = new Array(Nv);
+
+    for (let j = 0; j < Nv; j++) {
+      const v = -1 + (2 * j) / Math.max(1, Nv - 1);
+      const theta = (v + 1) * Math.PI;
+      const ridge = 1 + 0.025 * Math.cos(6 * theta);
+      const rad = r * ridge;
+      const cth = Math.cos(theta),
+        sth = Math.sin(theta);
+
+      P[i][j] = [
+        pos[i][0] + rad * (cth * N1[i][0] + sth * N2[i][0]),
+        pos[i][1] + rad * (cth * N1[i][1] + sth * N2[i][1]),
+        pos[i][2] + rad * (cth * N1[i][2] + sth * N2[i][2]),
+      ];
+      const striation = 0.95 + 0.05 * Math.cos(6 * theta);
+      C[i][j] = [baseC[0] * striation, baseC[1] * striation, baseC[2] * striation];
+      uGrid[i][j] = u;
+      vGrid[i][j] = v;
+    }
+  }
+
+  const el = createLilyElement({
+    kind: "stem",
+    P,
+    C,
+    uGrid,
+    vGrid,
+    wireT0,
+    wireT1,
+    surfT0,
+    surfT1,
+    sssStrength: 0.22,
+    specStrength: 0.25,
+    shininess: 18.0,
+    wireColor: [0.38, 0.88, 0.5],
+    wireStrideU: 6,
+    wireStrideV: 4,
+  });
+
+  return { el, pos, tan };
+}
+
+function generateLilyLeaf(origin, azimuth, length, width, archDrop, twist, wireT0, wireT1, surfT0, surfT1) {
+  const Nu = 30,
+    Nv = 15;
+  const P = new Array(Nu);
+  const C = new Array(Nu);
+  const uGrid = new Array(Nu);
+  const vGrid = new Array(Nu);
+  const rot = rotYMat(azimuth);
+
+  const cDark = [0.08, 0.27, 0.12];
+  const cMid = [0.16, 0.45, 0.19];
+  const cVein = [0.36, 0.65, 0.3];
+  const cTip = [0.24, 0.5, 0.18];
+
+  for (let i = 0; i < Nu; i++) {
+    const u = i / Math.max(1, Nu - 1);
+    const sinEnv = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.66))), 0.92);
+    const wProf =
+      width * sinEnv * (1 - 0.12 * u) + 0.1 * width * Math.pow(1 - u, 3);
+    const reach = length * (0.9 * u + 0.1 * Math.sin(0.5 * Math.PI * u));
+    const elev = length * (0.46 * u - archDrop * Math.pow(u, 2.1));
+    const twAng = twist * Math.pow(u, 1.35);
+    const cTw = Math.cos(twAng),
+      sTw = Math.sin(twAng);
+
+    P[i] = new Array(Nv);
+    C[i] = new Array(Nv);
+    uGrid[i] = new Array(Nv);
+    vGrid[i] = new Array(Nv);
+
+    for (let j = 0; j < Nv; j++) {
+      const v = -1 + (2 * j) / Math.max(1, Nv - 1);
+      const absV = Math.abs(v);
+      const fold = 0.055 * width * Math.pow(absV, 1.35) * (1 - 0.45 * u) - 0.025 * width * Math.pow(v, 4);
+      const xLoc = wProf * v * cTw - fold * sTw;
+      const zLoc = elev + wProf * v * sTw + fold * cTw;
+      const yLoc = reach;
+      const worldPt = mat3MulVec(rot, [xLoc, zLoc, yLoc]);
+      P[i][j] = v3Add(origin, worldPt);
+
+      const midribMask = Math.exp(-Math.pow(v / 0.1, 2));
+      const parallelVeins = Math.pow(0.5 + 0.5 * Math.cos(v * 8 * Math.PI), 4);
+      const edgeGrad = Math.pow(absV, 1.4);
+
+      let col = [
+        (1 - edgeGrad) * cMid[0] + edgeGrad * cDark[0],
+        (1 - edgeGrad) * cMid[1] + edgeGrad * cDark[1],
+        (1 - edgeGrad) * cMid[2] + edgeGrad * cDark[2],
+      ];
+      const tipMix = 0.32 * u * u;
+      col = [
+        col[0] * (1 - tipMix) + cTip[0] * tipMix,
+        col[1] * (1 - tipMix) + cTip[1] * tipMix,
+        col[2] * (1 - tipMix) + cTip[2] * tipMix,
+      ];
+      const ribMix = 0.48 * midribMask;
+      col = [
+        col[0] * (1 - ribMix) + cVein[0] * ribMix,
+        col[1] * (1 - ribMix) + cVein[1] * ribMix,
+        col[2] * (1 - ribMix) + cVein[2] * ribMix,
+      ];
+      const vAdd = 0.06 * parallelVeins;
+      col = [
+        clamp(col[0] + vAdd * cVein[0], 0, 1),
+        clamp(col[1] + vAdd * cVein[1], 0, 1),
+        clamp(col[2] + vAdd * cVein[2], 0, 1),
+      ];
+
+      C[i][j] = col;
+      uGrid[i][j] = u;
+      vGrid[i][j] = v;
+    }
+  }
+
+  return createLilyElement({
+    kind: "leaf",
+    P,
+    C,
+    uGrid,
+    vGrid,
+    wireT0,
+    wireT1,
+    surfT0,
+    surfT1,
+    sssStrength: 0.3,
+    specStrength: 0.35,
+    shininess: 24.0,
+    wireColor: [0.45, 0.92, 0.54],
+    wireStrideU: 6,
+    wireStrideV: 4,
+  });
+}
+
+function generateLilyTepal(center, basis, azimuth, isInner, scale, openness, colorVariant, wireT0, wireT1, surfT0, surfT1, rngSeed) {
+  let seed = rngSeed % 2147483647;
+  if (seed <= 0) seed += 2147483646;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  const Nu = 64,
+    Nv = 31;
+  const wMax = (isInner ? 0.46 : 0.39) * scale;
+  const length = (isInner ? 1.26 : 1.24) * scale;
+
+  const wProfile = new Float32Array(Nu);
+  for (let i = 0; i < Nu; i++) {
+    const u = i / Math.max(1, Nu - 1);
+    const env = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.58))), 0.72);
+    const tipRound = 1 - 0.12 * u * u * u;
+    wProfile[i] = wMax * env * tipRound + 0.055 * scale * Math.pow(1 - u, 2.6);
+  }
+
+  const buildSurface = (openFactor) => {
+    const thetaBase = isInner ? 0.18 : 0.3;
+    const thetaFlare = (isInner ? 0.74 : 0.88) * openFactor + 0.14;
+    const thetaRecurve = (isInner ? 1.55 : 1.72) * Math.pow(openFactor, 1.18);
+
+    const rMid = new Float32Array(Nu);
+    const yMid = new Float32Array(Nu);
+    const angles = new Float32Array(Nu);
+    rMid[0] = (isInner ? 0.036 : 0.078) * scale;
+    yMid[0] = (isInner ? 0.035 : 0.0) * scale;
+
+    for (let i = 0; i < Nu; i++) {
+      const u1d = i / Math.max(1, Nu - 1);
+      angles[i] =
+        thetaBase +
+        thetaFlare * smoothstep(0.04, 0.58, u1d) +
+        (thetaRecurve - thetaFlare) * Math.pow(smoothstep(0.42, 1.0, u1d), 1.25);
+    }
+
+    const ds = length / Math.max(1, Nu - 1);
+    for (let i = 1; i < Nu; i++) {
+      const ang = 0.5 * (angles[i - 1] + angles[i]);
+      rMid[i] = rMid[i - 1] + ds * Math.sin(ang);
+      yMid[i] = yMid[i - 1] + ds * Math.cos(ang);
+    }
+
+    const ca = Math.cos(azimuth),
+      sa = Math.sin(azimuth);
+    const surf = new Array(Nu);
+
+    for (let i = 0; i < Nu; i++) {
+      const u = i / Math.max(1, Nu - 1);
+      const outR = Math.cos(angles[i]);
+      const outY = -Math.sin(angles[i]);
+      const wrapR = rMid[i] + 0.16 * scale;
+      const cylBlend = 1 - 0.55 * smoothstep(0.35, 0.85, u);
+      const ruffleAmp = (isInner ? 0.044 : 0.028) * scale * openFactor;
+      const ruffleEnv =
+        Math.max(0, Math.sin(Math.PI * u)) * smoothstep(0.15, 0.88, u);
+      const phase = isInner ? 0.85 : -0.75;
+
+      surf[i] = new Array(Nv);
+      for (let j = 0; j < Nv; j++) {
+        const v = -1 + (2 * j) / Math.max(1, Nv - 1);
+        const absV = Math.abs(v);
+        const furrow = 0.028 * scale * Math.exp(-Math.pow(v / 0.16, 2)) * (1 - 0.6 * u);
+        const reflex = 0.045 * scale * v * v * smoothstep(0.35, 0.9, u);
+        const sgnV = v >= 0 ? 1 : -1;
+        const ruffle =
+          ruffleAmp *
+          ruffleEnv *
+          Math.pow(absV, 2.3) *
+          Math.sin(6 * Math.PI * u + phase * sgnV);
+        const dispOut = furrow + reflex + ruffle;
+
+        const phiLocal = (wProfile[i] * v) / wrapR;
+        const phiEff = phiLocal * cylBlend;
+        const xPlanar = wProfile[i] * v * (1 - cylBlend);
+
+        const rBaseSurf = wrapR * Math.cos(phiEff) - 0.16 * scale + dispOut * outR;
+        const xBaseSurf = wrapR * Math.sin(phiEff) + xPlanar;
+        const yLocal = yMid[i] + dispOut * outY;
+
+        const px = xBaseSurf * ca + rBaseSurf * sa;
+        const pz = -xBaseSurf * sa + rBaseSurf * ca;
+        const py = yLocal;
+
+        const worldPt = mat3MulVec(basis, [px, py, pz]);
+        surf[i][j] = [center[0] + worldPt[0], center[1] + worldPt[1], center[2] + worldPt[2]];
+      }
+    }
+    return surf;
+  };
+
+  const P_full = buildSurface(openness);
+  const P_closed = buildSurface(Math.max(0.28, openness * 0.45));
+
+  const cNectar = [0.38, 0.68, 0.18];
+  const cIvory = [0.99, 0.97, 0.96];
+  let cDeep, cBlush, papCoreBgr, papRimBgr;
+
+  if (colorVariant === "stargazer") {
+    cDeep = [0.74, 0.08, 0.31];
+    cBlush = [0.93, 0.38, 0.58];
+    papCoreBgr = [30, 8, 92];
+    papRimBgr = [72, 22, 155];
+  } else if (colorVariant === "soft_rose") {
+    cDeep = [0.82, 0.18, 0.42];
+    cBlush = [0.95, 0.54, 0.69];
+    papCoreBgr = [42, 14, 112];
+    papRimBgr = [95, 38, 178];
+  } else {
+    cDeep = [0.85, 0.28, 0.48];
+    cBlush = [0.96, 0.66, 0.77];
+    papCoreBgr = [52, 20, 125];
+    papRimBgr = [110, 52, 190];
+  }
+
+  const cMidrib = [
+    0.78 * cDeep[0] + 0.22 * cIvory[0],
+    0.78 * cDeep[1] + 0.22 * cIvory[1],
+    0.78 * cDeep[2] + 0.22 * cIvory[2],
+  ];
+
+  const C = new Array(Nu);
+  const uGrid = new Array(Nu);
+  const vGrid = new Array(Nu);
+
+  for (let i = 0; i < Nu; i++) {
+    const u = i / Math.max(1, Nu - 1);
+    const uFlush = smoothstep(0.05, 0.2, u) * (1 - smoothstep(0.48, 0.86, u));
+    const coreU = smoothstep(0.07, 0.18, u) * (1 - smoothstep(0.38, 0.74, u));
+    const nectarU = 1 - smoothstep(0.04, 0.24, u);
+    const midribU = smoothstep(0.14, 0.28, u) * (1 - smoothstep(0.58, 0.92, u));
+    const veinStrength = 0.045 * smoothstep(0.08, 0.88, u);
+
+    C[i] = new Array(Nv);
+    uGrid[i] = new Array(Nv);
+    vGrid[i] = new Array(Nv);
+
+    for (let j = 0; j < Nv; j++) {
+      const v = -1 + (2 * j) / Math.max(1, Nv - 1);
+      const absV = Math.abs(v);
+      const vMargin = 1 - smoothstep(0.32, 0.78, absV);
+      const flushMask = uFlush * vMargin;
+      const coreMask = coreU * Math.exp(-Math.pow(v / 0.4, 2));
+      const nectarMask = nectarU * Math.exp(-Math.pow(v / Math.max(0.05, 0.36 - 0.18 * u), 2));
+      const midribVein = midribU * Math.exp(-Math.pow(v / 0.058, 2));
+      const veinRib = 0.5 + 0.5 * Math.cos(v * 18 * Math.PI);
+
+      let col = [...cIvory];
+      col = [
+        col[0] * (1 - flushMask) + cBlush[0] * flushMask,
+        col[1] * (1 - flushMask) + cBlush[1] * flushMask,
+        col[2] * (1 - flushMask) + cBlush[2] * flushMask,
+      ];
+      const cm = 0.85 * coreMask;
+      col = [
+        col[0] * (1 - cm) + cDeep[0] * cm,
+        col[1] * (1 - cm) + cDeep[1] * cm,
+        col[2] * (1 - cm) + cDeep[2] * cm,
+      ];
+      const nm = 0.9 * nectarMask;
+      col = [
+        col[0] * (1 - nm) + cNectar[0] * nm,
+        col[1] * (1 - nm) + cNectar[1] * nm,
+        col[2] * (1 - nm) + cNectar[2] * nm,
+      ];
+      const mm = 0.7 * midribVein;
+      col = [
+        col[0] * (1 - mm) + cMidrib[0] * mm,
+        col[1] * (1 - mm) + cMidrib[1] * mm,
+        col[2] * (1 - mm) + cMidrib[2] * mm,
+      ];
+      const vFactor = veinStrength * (1 - nectarMask) * (1 - veinRib);
+      col = [
+        clamp(col[0] - vFactor * 0.05, 0, 1),
+        clamp(col[1] - vFactor * 0.11, 0, 1),
+        clamp(col[2] - vFactor * 0.07, 0, 1),
+      ];
+
+      C[i][j] = col;
+      uGrid[i][j] = u;
+      vGrid[i][j] = v;
+    }
+  }
+
+  const papillae = [];
+  const nPap = isInner ? 56 : 38;
+  for (let p = 0; p < nPap; p++) {
+    const pu = 0.15 + rand() * (0.62 - 0.15);
+    const pvSide = rand() < 0.5 ? -1 : 1;
+    const pv = pvSide * (0.07 + rand() * (0.62 - 0.07));
+    const uIdx = clamp(Math.round(pu * (Nu - 1)), 1, Nu - 2);
+    const vIdx = clamp(Math.round(((pv + 1) * 0.5) * (Nv - 1)), 1, Nv - 2);
+    const radPx = (1.5 + rand() * 1.3) * scale;
+    const effU = 0.85 * pu + 0.15 * Math.abs(pv);
+    papillae.push({ uIdx, vIdx, radPx, coreBgr: papCoreBgr, rimBgr: papRimBgr, effU });
+  }
+
+  return createLilyElement({
+    kind: "petal",
+    P: P_full,
+    P_closed,
+    C,
+    uGrid,
+    vGrid,
+    wireT0,
+    wireT1,
+    surfT0,
+    surfT1,
+    sssStrength: 0.46,
+    specStrength: 0.26,
+    shininess: 22.0,
+    wireColor: [1.0, 0.72, 0.84],
+    wireStrideU: 8,
+    wireStrideV: 5,
+    isPetal: true,
+    papillae,
+  });
+}
+
+function generateLilyStamensAndPistil(center, basis, scale, wireT0, wireT1, surfT0, surfT1) {
+  const elements = [];
+
+  // Central Pistil
+  const NuS = 22,
+    NvS = 11;
+  const p0 = [0, 0, 0];
+  const p1 = v3Scale([0.02, 0.36, 0.03], scale);
+  const p2 = v3Scale([0.04, 0.72, 0.07], scale);
+  const p3 = v3Scale([0.02, 1.02, 0.14], scale);
+  const { pos, tan } = evalCubicBezierPts(p0, p1, p2, p3, NuS);
+  const T = tan.map((t) => v3Norm(t));
+  const { N1, N2 } = computeBishopFramePts(T);
+
+  const PStyle = new Array(NuS);
+  const CStyle = new Array(NuS);
+  const uGridS = new Array(NuS);
+  const vGridS = new Array(NuS);
+  const cGreen = [0.52, 0.76, 0.3];
+  const cStigma = [0.62, 0.18, 0.35];
+
+  for (let i = 0; i < NuS; i++) {
+    const u = i / Math.max(1, NuS - 1);
+    const tipClose = u > 0.92 ? Math.pow(Math.max(0, Math.sin(Math.PI * u)), 0.22) : 1.0;
+    const baseR = scale * 0.02 * (1 - 0.2 * u);
+    const stigmaMix = smoothstep(0.82, 0.92, u);
+    const baseCol = [
+      (1 - stigmaMix) * cGreen[0] + stigmaMix * cStigma[0],
+      (1 - stigmaMix) * cGreen[1] + stigmaMix * cStigma[1],
+      (1 - stigmaMix) * cGreen[2] + stigmaMix * cStigma[2],
+    ];
+
+    PStyle[i] = new Array(NvS);
+    CStyle[i] = new Array(NvS);
+    uGridS[i] = new Array(NvS);
+    vGridS[i] = new Array(NvS);
+
+    for (let j = 0; j < NvS; j++) {
+      const v = -1 + (2 * j) / Math.max(1, NvS - 1);
+      const theta = (v + 1) * Math.PI;
+      let r = baseR;
+      if (u > 0.84) {
+        const sw = Math.sin((Math.PI * (u - 0.84)) / 0.16);
+        const lobe = 1 + 0.45 * Math.cos(3 * theta);
+        r = (baseR + scale * 0.022 * sw * lobe) * tipClose;
+      }
+      const cth = Math.cos(theta),
+        sth = Math.sin(theta);
+      const locPt = [
+        pos[i][0] + r * (cth * N1[i][0] + sth * N2[i][0]),
+        pos[i][1] + r * (cth * N1[i][1] + sth * N2[i][1]),
+        pos[i][2] + r * (cth * N1[i][2] + sth * N2[i][2]),
+      ];
+      const wPt = mat3MulVec(basis, locPt);
+      PStyle[i][j] = [center[0] + wPt[0], center[1] + wPt[1], center[2] + wPt[2]];
+      CStyle[i][j] = baseCol;
+      uGridS[i][j] = u;
+      vGridS[i][j] = v;
+    }
+  }
+
+  elements.push(
+    createLilyElement({
+      kind: "pistil",
+      P: PStyle,
+      C: CStyle,
+      uGrid: uGridS,
+      vGrid: vGridS,
+      wireT0,
+      wireT1,
+      surfT0,
+      surfT1,
+      sssStrength: 0.3,
+      specStrength: 0.38,
+      shininess: 28.0,
+      wireColor: [0.75, 0.95, 0.55],
+      wireStrideU: 5,
+      wireStrideV: 4,
+    })
+  );
+
+  // 6 Stamens + Versatile Anthers
+  const cFilBase = [0.56, 0.8, 0.36];
+  const cFilTip = [0.98, 0.95, 0.96];
+  const cPollen1 = [0.76, 0.3, 0.07];
+  const cPollen2 = [0.94, 0.58, 0.14];
+
+  for (let k = 0; k < 6; k++) {
+    const az = k * (Math.PI / 3) + 0.26;
+    const ca = Math.cos(az),
+      sa = Math.sin(az);
+    const flare = (0.27 + 0.03 * (k % 2)) * scale;
+    const hTip = (0.88 + 0.04 * (k % 3)) * scale;
+
+    const fp0 = [0.028 * scale * ca, 0.02 * scale, 0.028 * scale * sa];
+    const fp1 = [0.075 * scale * ca, 0.34 * scale, 0.075 * scale * sa];
+    const fp2 = [0.195 * scale * ca, 0.68 * scale, 0.195 * scale * sa];
+    const fp3 = [flare * ca, hTip, flare * sa];
+
+    const NuF = 18,
+      NvF = 7;
+    const { pos: fpos, tan: ftan } = evalCubicBezierPts(fp0, fp1, fp2, fp3, NuF);
+    const Tf = ftan.map((t) => v3Norm(t));
+    const { N1: N1f, N2: N2f } = computeBishopFramePts(Tf);
+
+    const PFil = new Array(NuF);
+    const CFil = new Array(NuF);
+    const uGridF = new Array(NuF);
+    const vGridF = new Array(NuF);
+
+    for (let i = 0; i < NuF; i++) {
+      const uf = i / Math.max(1, NuF - 1);
+      const rf = scale * (0.012 * (1 - 0.45 * uf));
+      const mix = smoothstep(0.15, 0.75, uf);
+      const fCol = [
+        (1 - mix) * cFilBase[0] + mix * cFilTip[0],
+        (1 - mix) * cFilBase[1] + mix * cFilTip[1],
+        (1 - mix) * cFilBase[2] + mix * cFilTip[2],
+      ];
+      PFil[i] = new Array(NvF);
+      CFil[i] = new Array(NvF);
+      uGridF[i] = new Array(NvF);
+      vGridF[i] = new Array(NvF);
+
+      for (let j = 0; j < NvF; j++) {
+        const vf = -1 + (2 * j) / Math.max(1, NvF - 1);
+        const thF = (vf + 1) * Math.PI;
+        const cth = Math.cos(thF),
+          sth = Math.sin(thF);
+        const locPt = [
+          fpos[i][0] + rf * (cth * N1f[i][0] + sth * N2f[i][0]),
+          fpos[i][1] + rf * (cth * N1f[i][1] + sth * N2f[i][1]),
+          fpos[i][2] + rf * (cth * N1f[i][2] + sth * N2f[i][2]),
+        ];
+        const wPt = mat3MulVec(basis, locPt);
+        PFil[i][j] = [center[0] + wPt[0], center[1] + wPt[1], center[2] + wPt[2]];
+        CFil[i][j] = fCol;
+        uGridF[i][j] = uf;
+        vGridF[i][j] = vf;
+      }
+    }
+
+    const stDelay = 0.06 * k;
+    elements.push(
+      createLilyElement({
+        kind: "filament",
+        P: PFil,
+        C: CFil,
+        uGrid: uGridF,
+        vGrid: vGridF,
+        wireT0: wireT0 + stDelay,
+        wireT1: wireT1 + stDelay * 0.5,
+        surfT0: surfT0 + stDelay,
+        surfT1: surfT1 + stDelay * 0.5,
+        sssStrength: 0.35,
+        specStrength: 0.25,
+        shininess: 20.0,
+        wireColor: [0.95, 0.9, 0.65],
+        wireStrideU: 5,
+        wireStrideV: 3,
+      })
+    );
+
+    // Anther
+    const NuA = 12,
+      NvA = 9;
+    const antherLen = 0.145 * scale;
+    const radDir = [ca, 0, sa];
+    const tanDir = [-sa, 0, ca];
+    const aAxis = v3Norm([
+      0.75 * tanDir[0] + 0.25 * radDir[0],
+      0.35,
+      0.75 * tanDir[2] + 0.25 * radDir[2],
+    ]);
+    const aN1 = v3Norm(v3Cross(aAxis, radDir));
+    const aN2 = v3Cross(aAxis, aN1);
+
+    const PAnth = new Array(NuA);
+    const CAnth = new Array(NuA);
+    const uGridA = new Array(NuA);
+    const vGridA = new Array(NuA);
+
+    for (let i = 0; i < NuA; i++) {
+      const ua = i / Math.max(1, NuA - 1);
+      const sAlong = (ua - 0.5) * antherLen;
+      const env = Math.pow(Math.max(0, Math.sin(Math.PI * ua)), 0.6);
+      PAnth[i] = new Array(NvA);
+      CAnth[i] = new Array(NvA);
+      uGridA[i] = new Array(NvA);
+      vGridA[i] = new Array(NvA);
+
+      for (let j = 0; j < NvA; j++) {
+        const va = -1 + (2 * j) / Math.max(1, NvA - 1);
+        const thA = (va + 1) * Math.PI;
+        const bilobe = 1 + 0.28 * Math.cos(2 * thA);
+        const ra = 0.023 * scale * env * bilobe;
+        const cth = Math.cos(thA),
+          sth = Math.sin(thA);
+        const locPt = [
+          fp3[0] + sAlong * aAxis[0] + ra * (cth * aN1[0] + sth * aN2[0]),
+          fp3[1] + sAlong * aAxis[1] + ra * (cth * aN1[1] + sth * aN2[1]),
+          fp3[2] + sAlong * aAxis[2] + ra * (cth * aN1[2] + sth * aN2[2]),
+        ];
+        const wPt = mat3MulVec(basis, locPt);
+        PAnth[i][j] = [center[0] + wPt[0], center[1] + wPt[1], center[2] + wPt[2]];
+
+        const grain = 0.5 + 0.5 * Math.sin(19 * ua + 7 * thA);
+        const gMix = 0.45 * grain;
+        CAnth[i][j] = [
+          (1 - gMix) * cPollen1[0] + gMix * cPollen2[0],
+          (1 - gMix) * cPollen1[1] + gMix * cPollen2[1],
+          (1 - gMix) * cPollen1[2] + gMix * cPollen2[2],
+        ];
+        uGridA[i][j] = ua;
+        vGridA[i][j] = va;
+      }
+    }
+
+    elements.push(
+      createLilyElement({
+        kind: "anther",
+        P: PAnth,
+        C: CAnth,
+        uGrid: uGridA,
+        vGrid: vGridA,
+        wireT0: wireT0 + 0.25 + stDelay,
+        wireT1: wireT1 + 0.2 + stDelay * 0.5,
+        surfT0: surfT0 + 0.25 + stDelay,
+        surfT1: surfT1 + stDelay * 0.5,
+        sssStrength: 0.22,
+        specStrength: 0.15,
+        shininess: 10.0,
+        wireColor: [1.0, 0.75, 0.25],
+        wireStrideU: 4,
+        wireStrideV: 3,
+      })
+    );
+  }
+
+  return elements;
+}
+
+function generateLilyBud(center, basis, scale, isCracking, wireT0, wireT1, surfT0, surfT1) {
+  const Nu = 28,
+    Nv = 17;
+  const length = 0.9 * scale;
+  const P = new Array(Nu);
+  const C = new Array(Nu);
+  const uGrid = new Array(Nu);
+  const vGrid = new Array(Nu);
+
+  const cGreen = [0.34, 0.62, 0.22];
+  const cRose = [0.86, 0.34, 0.54];
+  const cIvory = [0.96, 0.92, 0.9];
+
+  for (let i = 0; i < Nu; i++) {
+    const u = i / Math.max(1, Nu - 1);
+    const sinU = Math.max(0, Math.sin(Math.PI * u));
+    const rProf =
+      0.21 * scale * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.66))), 1.12) * (1 - 0.12 * u) +
+      0.028 * scale * Math.pow(1 - u, 2);
+    const y = length * u;
+    let roseU = smoothstep(0.24, 0.68, u);
+    if (!isCracking) roseU *= 0.45;
+    const tipMix = smoothstep(0.78, 0.98, u);
+
+    P[i] = new Array(Nv);
+    C[i] = new Array(Nv);
+    uGrid[i] = new Array(Nv);
+    vGrid[i] = new Array(Nv);
+
+    for (let j = 0; j < Nv; j++) {
+      const v = -1 + (2 * j) / Math.max(1, Nv - 1);
+      const theta = (v + 1) * Math.PI;
+      const cos3 = Math.cos(3 * theta);
+      const rib = 1 + 0.08 * cos3 * sinU;
+      const rad = rProf * rib;
+      const px = rad * Math.cos(theta);
+      const pz = rad * Math.sin(theta);
+      const wPt = mat3MulVec(basis, [px, y, pz]);
+      P[i][j] = [center[0] + wPt[0], center[1] + wPt[1], center[2] + wPt[2]];
+
+      const roseMix = roseU * (1 - 0.45 * (0.5 + 0.5 * cos3));
+      let col = [
+        (1 - roseMix) * cGreen[0] + roseMix * cRose[0],
+        (1 - roseMix) * cGreen[1] + roseMix * cRose[1],
+        (1 - roseMix) * cGreen[2] + roseMix * cRose[2],
+      ];
+      col = [
+        (1 - tipMix) * col[0] + tipMix * cIvory[0],
+        (1 - tipMix) * col[1] + tipMix * cIvory[1],
+        (1 - tipMix) * col[2] + tipMix * cIvory[2],
+      ];
+      C[i][j] = col;
+      uGrid[i][j] = u;
+      vGrid[i][j] = v;
+    }
+  }
+
+  return createLilyElement({
+    kind: "bud",
+    P,
+    C,
+    uGrid,
+    vGrid,
+    wireT0,
+    wireT1,
+    surfT0,
+    surfT1,
+    sssStrength: 0.34,
+    specStrength: 0.3,
+    shininess: 22.0,
+    wireColor: [0.68, 0.92, 0.58],
+    wireStrideU: 5,
+    wireStrideV: 4,
+  });
+}
+
+function buildLilyBouquetScene() {
+  const elements = [];
+  const cStemBase = [0.13, 0.35, 0.15];
+  const cStemTip = [0.32, 0.58, 0.24];
+
+  const stemsSpec = [
+    [[0.03, -2.55, 0.02], [0.09, -1.35, 0.06], [0.14, -0.35, 0.04], [0.1, 0.34, 0.1], 0.048, 0.034, 0.0, 1.3, 0.3, 2.0],
+    [[-0.06, -2.55, -0.04], [-0.14, -1.25, -0.05], [-0.18, -0.1, -0.02], [-0.14, 0.82, -0.04], 0.046, 0.032, 0.15, 1.5, 0.45, 2.2],
+    [[0.0, -2.55, -0.08], [-0.04, -1.4, -0.1], [0.02, -0.2, -0.09], [0.03, 1.28, -0.1], 0.042, 0.027, 0.25, 1.7, 0.6, 2.4],
+  ];
+
+  const stemCurves = [];
+  for (const [p0, p1, p2, p3, rb, rt, wt0, wt1, st0, st1] of stemsSpec) {
+    const { el, pos, tan } = generateLilyStemTube(
+      p0, p1, p2, p3, rb, rt, 32, 11, cStemBase, cStemTip, wt0, wt1, st0, st1
+    );
+    elements.push(el);
+    stemCurves.push({ pos, tan });
+  }
+
+  const pedicelsSpec = [
+    [[0.12, 0.08, 0.07], [0.19, 0.2, 0.15], [0.24, 0.29, 0.23], [0.27, 0.36, 0.3], 0.03, 0.025, 0.85, 1.9, 1.2, 2.4],
+    [[-0.15, 0.52, -0.03], [-0.23, 0.68, 0.04], [-0.29, 0.8, 0.1], [-0.34, 0.9, 0.15], 0.028, 0.024, 1.0, 2.1, 1.35, 2.55],
+    [[-0.14, -0.45, -0.04], [-0.25, -0.34, 0.05], [-0.33, -0.25, 0.12], [-0.38, -0.18, 0.18], 0.027, 0.023, 1.1, 2.2, 1.45, 2.65],
+    [[0.02, 1.12, -0.09], [0.05, 1.3, -0.06], [0.07, 1.46, -0.04], [0.08, 1.6, -0.02], 0.025, 0.021, 1.25, 2.3, 1.6, 2.75],
+    [[0.1, 0.34, 0.1], [0.28, 0.66, 0.02], [0.42, 0.94, -0.04], [0.5, 1.16, -0.08], 0.025, 0.021, 1.3, 2.35, 1.65, 2.8],
+  ];
+  for (const [p0, p1, p2, p3, rb, rt, wt0, wt1, st0, st1] of pedicelsSpec) {
+    const { el } = generateLilyStemTube(
+      p0, p1, p2, p3, rb, rt, 18, 9, cStemBase, cStemTip, wt0, wt1, st0, st1
+    );
+    elements.push(el);
+  }
+
+  const leavesSpec = [
+    [0, 5, 0.45, 0.92, 0.17, 0.35, 0.2, 0.0],
+    [0, 9, 2.35, 1.0, 0.18, 0.36, -0.16, 0.12],
+    [0, 14, -1.15, 1.04, 0.19, 0.33, 0.22, 0.24],
+    [0, 19, 0.85, 0.94, 0.17, 0.3, -0.18, 0.36],
+    [0, 24, -0.55, 0.84, 0.16, 0.27, 0.14, 0.48],
+    [0, 28, 1.65, 0.74, 0.14, 0.24, -0.14, 0.6],
+    [1, 7, -2.25, 0.94, 0.17, 0.35, -0.2, 0.1],
+    [1, 12, 3.05, 1.02, 0.18, 0.34, 0.16, 0.22],
+    [1, 17, -1.65, 0.98, 0.18, 0.32, -0.22, 0.34],
+    [1, 22, 2.25, 0.88, 0.16, 0.29, 0.18, 0.46],
+    [1, 27, -2.55, 0.78, 0.15, 0.25, -0.15, 0.58],
+    [2, 10, -0.25, 0.88, 0.16, 0.34, 0.15, 0.2],
+    [2, 16, 1.25, 0.92, 0.17, 0.31, -0.18, 0.35],
+    [2, 22, -2.85, 0.82, 0.15, 0.28, 0.16, 0.5],
+    [2, 27, 0.55, 0.72, 0.13, 0.24, -0.12, 0.65],
+  ];
+  for (const [sIdx, uIdx, az, lLen, lWid, arch, tw, dly] of leavesSpec) {
+    const origin = stemCurves[sIdx].pos[uIdx];
+    elements.push(
+      generateLilyLeaf(
+        origin, az, lLen, lWid, arch, tw,
+        0.75 + dly, 2.1 + dly, 1.35 + dly, 3.15 + dly
+      )
+    );
+  }
+
+  const flowersSpec = [
+    {
+      center: [0.27, 0.36, 0.3],
+      dir: [0.22, 0.5, 0.84],
+      scale: 0.9,
+      openness: 1.0,
+      variant: "stargazer",
+      rotOffset: 0.22,
+      wireT0: 2.0, wireT1: 4.8,
+      surfT0: 4.2, surfT1: 7.8,
+      stamenT0: 7.0, stamenT1: 9.4,
+      seedBase: 100,
+    },
+    {
+      center: [-0.34, 0.9, 0.15],
+      dir: [-0.24, 0.58, 0.78],
+      scale: 0.84,
+      openness: 0.95,
+      variant: "soft_rose",
+      rotOffset: 0.75,
+      wireT0: 2.4, wireT1: 5.2,
+      surfT0: 4.6, surfT1: 8.2,
+      stamenT0: 7.3, stamenT1: 9.7,
+      seedBase: 200,
+    },
+    {
+      center: [-0.38, -0.18, 0.18],
+      dir: [-0.3, 0.46, 0.83],
+      scale: 0.76,
+      openness: 0.82,
+      variant: "blush_ivory",
+      rotOffset: -0.32,
+      wireT0: 2.8, wireT1: 5.5,
+      surfT0: 5.0, surfT1: 8.5,
+      stamenT0: 7.6, stamenT1: 9.9,
+      seedBase: 300,
+    },
+  ];
+
+  for (const f of flowersSpec) {
+    const basis = buildBasisFromDir(f.dir);
+    for (let k = 0; k < 3; k++) {
+      const az = f.rotOffset + (k * 2 * Math.PI) / 3;
+      const dly = 0.12 * k;
+      elements.push(
+        generateLilyTepal(
+          f.center, basis, az, false, f.scale, f.openness, f.variant,
+          f.wireT0 + dly, f.wireT1 + dly, f.surfT0 + dly, f.surfT1 + dly,
+          f.seedBase + k
+        )
+      );
+    }
+    for (let k = 0; k < 3; k++) {
+      const az = f.rotOffset + ((k + 0.5) * 2 * Math.PI) / 3;
+      const dly = 0.18 + 0.12 * k;
+      elements.push(
+        generateLilyTepal(
+          f.center, basis, az, true, f.scale, f.openness, f.variant,
+          f.wireT0 + dly, f.wireT1 + dly, f.surfT0 + dly, f.surfT1 + dly,
+          f.seedBase + 10 + k
+        )
+      );
+    }
+    elements.push(
+      ...generateLilyStamensAndPistil(
+        f.center, basis, f.scale,
+        f.stamenT0, f.stamenT0 + 1.3, f.stamenT0 + 0.4, f.stamenT1
+      )
+    );
+  }
+
+  elements.push(
+    generateLilyBud(
+      [0.08, 1.6, -0.02],
+      buildBasisFromDir([0.06, 0.95, 0.16]),
+      0.8, true, 2.5, 4.8, 4.5, 7.5
+    )
+  );
+  elements.push(
+    generateLilyBud(
+      [0.5, 1.16, -0.08],
+      buildBasisFromDir([0.36, 0.9, 0.12]),
+      0.74, false, 2.7, 5.0, 4.7, 7.7
+    )
+  );
+
+  return elements;
+}
+
+function LilyBouquetCanvas({ replayKey }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -577,200 +1633,367 @@ function SunflowerGrowCanvas({ replayKey }) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const w = 360;
-    const h = 420;
+    const h = 560;
     canvas.width = w;
     canvas.height = h;
 
-    // Pre-generate point-line particles for stems, leaves, and sunflowers
-    const particles = [];
-    const baseX = w * 0.52;
-    const groundY = h * 0.94;
-
-    const flowers = [
-      { tipX: w * 0.36, tipY: h * 0.24, r: 54, petals: 28, growStart: 0.45, swayAmp: 5.5, swayFreq: 1.4 },
-      { tipX: w * 0.72, tipY: h * 0.38, r: 44, petals: 24, growStart: 0.9, swayAmp: 6.5, swayFreq: 1.7 },
-      { tipX: w * 0.28, tipY: h * 0.56, r: 38, petals: 22, growStart: 1.35, swayAmp: 4.8, swayFreq: 1.55 },
-      { tipX: w * 0.76, tipY: h * 0.64, r: 32, petals: 20, growStart: 1.75, swayAmp: 7.0, swayFreq: 1.9 },
-    ];
-
-    // Stem point-lines growing upward from groundY
-    flowers.forEach((fl, fIdx) => {
-      const ctrlX = baseX + (fl.tipX - baseX) * 0.3 + (fIdx % 2 === 0 ? -16 : 16);
-      const ctrlY = groundY - (groundY - fl.tipY) * 0.55;
-      const steps = 42;
-
-      for (let s = 0; s <= steps; s++) {
-        const t = s / steps;
-        const bx =
-          (1 - t) * (1 - t) * baseX +
-          2 * (1 - t) * t * ctrlX +
-          t * t * fl.tipX;
-        const by =
-          (1 - t) * (1 - t) * groundY +
-          2 * (1 - t) * t * ctrlY +
-          t * t * fl.tipY;
-
-        for (let k = 0; k < 5; k++) {
-          const jitterX = (Math.random() - 0.5) * 6;
-          const jitterY = (Math.random() - 0.5) * 4;
-          particles.push({
-            kind: "stem",
-            bx: bx + jitterX,
-            by: by + jitterY,
-            anchorX: baseX,
-            anchorY: groundY,
-            growAt: fl.growStart * 0.7 + t * 0.85,
-            swayAmp: fl.swayAmp * t,
-            swayFreq: fl.swayFreq,
-            phase: Math.random() * Math.PI * 2,
-            col: `rgba(${45 + Math.floor(Math.random() * 35)}, ${105 + Math.floor(Math.random() * 55)}, ${35 + Math.floor(Math.random() * 25)}, 0.88)`,
-            r: 1.4 + Math.random() * 1.1,
-          });
-        }
-      }
-
-      // Leaf point-lines along stem
-      const leafT = 0.42;
-      const lx0 =
-        (1 - leafT) * (1 - leafT) * baseX +
-        2 * (1 - leafT) * leafT * ctrlX +
-        leafT * leafT * fl.tipX;
-      const ly0 =
-        (1 - leafT) * (1 - leafT) * groundY +
-        2 * (1 - leafT) * leafT * ctrlY +
-        leafT * leafT * fl.tipY;
-      const leafDir = fIdx % 2 === 0 ? -1 : 1;
-
-      for (let i = 0; i < 45; i++) {
-        const u = Math.random();
-        const v = (Math.random() - 0.5) * 2;
-        const px = lx0 + leafDir * u * 36 + v * 7;
-        const py = ly0 - u * 16 + Math.abs(v) * 6 * leafDir;
-        particles.push({
-          kind: "leaf",
-          bx: px,
-          by: py,
-          anchorX: baseX,
-          anchorY: groundY,
-          growAt: fl.growStart * 0.7 + 0.45 + u * 0.35,
-          swayAmp: fl.swayAmp * 0.65,
-          swayFreq: fl.swayFreq,
-          phase: Math.random() * Math.PI * 2,
-          col: `rgba(${55 + Math.floor(Math.random() * 40)}, ${125 + Math.floor(Math.random() * 60)}, ${40 + Math.floor(Math.random() * 25)}, 0.9)`,
-          r: 1.5 + Math.random() * 1.1,
-        });
-      }
-
-      // Petals (point-lines radiating around flower head)
-      for (let p = 0; p < fl.petals; p++) {
-        const ang = (p / fl.petals) * Math.PI * 2;
-        const petalLen = fl.r * (0.72 + Math.random() * 0.32);
-        for (let seg = 1; seg <= 7; seg++) {
-          const frac = seg / 7;
-          const dist = fl.r * 0.34 + petalLen * frac;
-          const spread = Math.sin(frac * Math.PI) * 0.16;
-          const a = ang + (Math.random() - 0.5) * spread;
-          const px = fl.tipX + Math.cos(a) * dist;
-          const py = fl.tipY + Math.sin(a) * dist;
-          const goldMix = Math.min(1, frac * 1.15);
-          const red = Math.round(235 + 20 * goldMix);
-          const green = Math.round(155 + 85 * goldMix);
-          const blue = Math.round(25 + 45 * frac);
-
-          particles.push({
-            kind: "petal",
-            bx: px,
-            by: py,
-            tipX: fl.tipX,
-            tipY: fl.tipY,
-            anchorX: baseX,
-            anchorY: groundY,
-            growAt: fl.growStart + frac * 0.55 + Math.random() * 0.15,
-            swayAmp: fl.swayAmp,
-            swayFreq: fl.swayFreq,
-            phase: Math.random() * Math.PI * 2,
-            col: `rgba(${red}, ${green}, ${blue}, 0.94)`,
-            r: 1.5 + Math.random() * 1.2,
-          });
-        }
-      }
-
-      // Center seeds / florets
-      const coreR = fl.r * 0.36;
-      for (let c = 0; c < 65; c++) {
-        const rad = Math.sqrt(Math.random()) * coreR;
-        const th = c * 2.39996;
-        const px = fl.tipX + Math.cos(th) * rad;
-        const py = fl.tipY + Math.sin(th) * rad;
-        particles.push({
-          kind: "core",
-          bx: px,
-          by: py,
-          anchorX: baseX,
-          anchorY: groundY,
-          growAt: fl.growStart + 0.35 + Math.random() * 0.25,
-          swayAmp: fl.swayAmp,
-          swayFreq: fl.swayFreq,
-          phase: Math.random() * Math.PI * 2,
-          col: rad > coreR * 0.72 ? "rgba(110, 48, 16, 0.95)" : "rgba(58, 24, 10, 0.96)",
-          r: 1.5 + Math.random() * 1.1,
-        });
-      }
-    });
-
+    const elements = buildLilyBouquetScene();
+    const duration = 13.0;
     const t0 = performance.now();
 
-    const render = (now) => {
-      if (cancelled) return;
-      const elapsed = (now - t0) / 1000;
+    const L_key = v3Norm([-0.42, 0.62, 0.66]);
+    const L_fill = v3Norm([0.65, -0.2, 0.73]);
+    const V_dir = [0, 0, 1];
+    const H_key = v3Norm(v3Add(L_key, V_dir));
 
-      ctx.fillStyle = "#050608";
+    const ambientPts = Array.from({ length: 42 }, (_, i) => {
+      const s1 = Math.sin(i * 12.9898) * 43758.5453;
+      const r1 = s1 - Math.floor(s1);
+      const s2 = Math.sin(i * 78.233) * 43758.5453;
+      const r2 = s2 - Math.floor(s2);
+      const s3 = Math.sin(i * 39.425) * 43758.5453;
+      const r3 = s3 - Math.floor(s3);
+      return {
+        x: -1.0 + r1 * 2.0,
+        y: -1.6 + r2 * 3.4,
+        z: -0.8 + r3 * 1.6,
+        phase: i * 0.73,
+        size: 1.2 + (i % 3) * 0.9,
+      };
+    });
+
+    const renderFrame = (now) => {
+      if (cancelled) return;
+      const t = ((now - t0) / 1000) % duration;
+      const pAll = t / duration;
+
+      // Studio backdrop matching video
+      const bgGrad = ctx.createRadialGradient(w * 0.55, h * 0.36, 18, w * 0.5, h * 0.5, h * 0.62);
+      bgGrad.addColorStop(0, "#292229");
+      bgGrad.addColorStop(0.55, "#171419");
+      bgGrad.addColorStop(1, "#0d0b0e");
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // Ground line / soil base
-      const soilGrad = ctx.createLinearGradient(0, groundY - 6, 0, h);
-      soilGrad.addColorStop(0, "rgba(62, 38, 22, 0.65)");
-      soilGrad.addColorStop(1, "rgba(24, 14, 9, 0.98)");
-      ctx.fillStyle = soilGrad;
-      ctx.fillRect(0, groundY, w, h - groundY);
+      const azimuth =
+        -0.32 +
+        0.56 * smootherstep(0.0, 0.78, pAll) +
+        0.22 * Math.sin(Math.max(0.0, (pAll - 0.72) / 0.28) * Math.PI);
+      const elevation =
+        0.06 +
+        0.1 * smootherstep(0.1, 0.65, pAll) -
+        0.03 * smootherstep(0.75, 1.0, pAll);
 
-      for (let i = 0; i < particles.length; i++) {
-        const pt = particles[i];
-        const gProg = smoothstep((elapsed - pt.growAt) / 0.55);
-        if (gProg <= 0) continue;
+      const camRot = mat3MulMat(rotXMat(elevation), rotYMat(azimuth));
+      const yTarget =
+        -0.5 * (1.0 - smootherstep(0.0, 0.32, pAll)) +
+        0.24 * smootherstep(0.15, 0.55, pAll);
+      const camTarget = [-0.02, yTarget, 0.08];
+      const camDist = 5.05 - 0.2 * smootherstep(0.25, 0.85, pAll);
+      const fovScale = 490;
 
-        // Continuous gentle breeze motion after & during growth
-        const breeze = Math.sin(elapsed * pt.swayFreq + pt.phase) * pt.swayAmp;
-        const liftFactor = Math.max(0, (groundY - pt.by) / groundY);
-        const swayX = breeze * liftFactor;
-        const swayY = Math.cos(elapsed * pt.swayFreq * 0.8 + pt.phase) * 1.6 * liftFactor;
+      const projectPt = (pt) => {
+        const rel = v3Sub(pt, camTarget);
+        // (pt - camTarget) @ camRot.T
+        const rx = rel[0] * camRot[0][0] + rel[1] * camRot[0][1] + rel[2] * camRot[0][2];
+        const ry = rel[0] * camRot[1][0] + rel[1] * camRot[1][1] + rel[2] * camRot[1][2];
+        const rz = rel[0] * camRot[2][0] + rel[1] * camRot[2][1] + rel[2] * camRot[2][2];
+        const zDepth = camDist - rz;
+        const zSafe = Math.max(0.2, zDepth);
+        return {
+          sx: w * 0.5 + (rx / zSafe) * fovScale,
+          sy: h * 0.54 - (ry / zSafe) * fovScale,
+          zDepth,
+        };
+      };
 
-        const targetX = pt.bx + swayX;
-        const targetY = pt.by + swayY;
+      const quadsToDraw = [];
+      const papillaeToDraw = [];
+      const wiresToDraw = [];
+      const globalWireAlpha = 1.0 - smootherstep(9.6, 11.4, t);
 
-        const x = pt.anchorX + (targetX - pt.anchorX) * gProg;
-        const y = pt.anchorY + (targetY - pt.anchorY) * gProg;
+      for (const el of elements) {
+        if (t < el.wireT0) continue;
 
-        ctx.beginPath();
-        ctx.arc(x, y, pt.r, 0, Math.PI * 2);
-        ctx.fillStyle = pt.col;
-        ctx.fill();
+        const wProg = smootherstep(el.wireT0, el.wireT1, t);
+        const sProg = smootherstep(el.surfT0, el.surfT1, t);
+        const bloomT = el.isPetal
+          ? 0.28 + 0.72 * smootherstep(el.surfT0, Math.min(duration, el.surfT1 + 1.6), t)
+          : 1.0;
 
-        // Subtle point-line thread toward neighbor/base
-        if (i % 3 === 0 && gProg > 0.65) {
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + swayX * 0.14, y + 2.2);
-          ctx.strokeStyle = pt.col;
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
+        const { Nu, Nv, P, P_closed } = el;
+        const sxGrid = new Array(Nu);
+        const syGrid = new Array(Nu);
+        const zGrid = new Array(Nu);
+        const nCamGrid = new Array(Nu - 1);
+
+        for (let i = 0; i < Nu; i++) {
+          sxGrid[i] = new Float32Array(Nv);
+          syGrid[i] = new Float32Array(Nv);
+          zGrid[i] = new Float32Array(Nv);
+          for (let j = 0; j < Nv; j++) {
+            let pt = P[i][j];
+            if (P_closed && bloomT < 0.999) {
+              const cp = P_closed[i][j];
+              pt = [
+                cp[0] * (1 - bloomT) + pt[0] * bloomT,
+                cp[1] * (1 - bloomT) + pt[1] * bloomT,
+                cp[2] * (1 - bloomT) + pt[2] * bloomT,
+              ];
+            }
+            const pr = projectPt(pt);
+            sxGrid[i][j] = pr.sx;
+            syGrid[i][j] = pr.sy;
+            zGrid[i][j] = pr.zDepth;
+          }
+        }
+
+        for (let i = 0; i < Nu - 1; i++) {
+          nCamGrid[i] = new Array(Nv - 1);
+          for (let j = 0; j < Nv - 1; j++) {
+            const p00 = P[i][j],
+              p10 = P[i + 1][j],
+              p11 = P[i + 1][j + 1],
+              p01 = P[i][j + 1];
+            const du = [
+              0.5 * (p10[0] - p00[0] + (p11[0] - p01[0])),
+              0.5 * (p10[1] - p00[1] + (p11[1] - p01[1])),
+              0.5 * (p10[2] - p00[2] + (p11[2] - p01[2])),
+            ];
+            const dv = [
+              0.5 * (p01[0] - p00[0] + (p11[0] - p10[0])),
+              0.5 * (p01[1] - p00[1] + (p11[1] - p10[1])),
+              0.5 * (p01[2] - p00[2] + (p11[2] - p10[2])),
+            ];
+            const nWorld = v3Norm(v3Cross(dv, du));
+            // Rotate normal into camera space
+            const nc = [
+              nWorld[0] * camRot[0][0] + nWorld[1] * camRot[0][1] + nWorld[2] * camRot[0][2],
+              nWorld[0] * camRot[1][0] + nWorld[1] * camRot[1][1] + nWorld[2] * camRot[1][2],
+              nWorld[0] * camRot[2][0] + nWorld[1] * camRot[2][1] + nWorld[2] * camRot[2][2],
+            ];
+            nCamGrid[i][j] = nc[2] < 0 ? [-nc[0], -nc[1], -nc[2]] : nc;
+          }
+        }
+
+        if (sProg > 0.001) {
+          const edgeLimit = sProg * 1.03;
+          for (let i = 0; i < Nu - 1; i++) {
+            for (let j = 0; j < Nv - 1; j++) {
+              const qIdx = i * (Nv - 1) + j;
+              const effU = el.effUGrid[qIdx];
+              if (effU > edgeLimit) continue;
+
+              const baseC = el.baseCGrid[qIdx];
+              const N = nCamGrid[i][j];
+              const diffKey = clamp((v3Dot(N, L_key) + 0.25) / 1.25, 0, 1);
+              const diffFill = clamp((v3Dot(N, L_fill) + 0.4) / 1.4, 0, 1);
+              const ndotv = clamp(v3Dot(N, V_dir), 0, 1);
+              const fresnelRim = Math.pow(1 - ndotv, 2.2);
+              const backTrans = clamp(-v3Dot(N, L_key) * 0.6 + 0.45, 0, 1);
+              const sss = el.sssStrength * (0.55 * fresnelRim + 0.45 * backTrans);
+              const ndoth = clamp(v3Dot(N, H_key), 0, 1);
+              const spec = el.specStrength * Math.pow(ndoth, el.shininess);
+
+              let rC =
+                baseC[0] * (0.24 + 0.72 * diffKey * 1.04 + 0.22 * diffFill * 0.78) +
+                baseC[0] * sss * 1.05 +
+                spec;
+              let gC =
+                baseC[1] * (0.24 + 0.72 * diffKey * 1.01 + 0.22 * diffFill * 0.86) +
+                baseC[1] * sss * 0.82 +
+                spec * 0.98;
+              let bC =
+                baseC[2] * (0.24 + 0.72 * diffKey * 0.98 + 0.22 * diffFill * 0.95) +
+                baseC[2] * sss * 0.88 +
+                spec * 0.95;
+
+              if (sProg < 0.995) {
+                const distEdge = edgeLimit - effU;
+                if (distEdge >= 0) {
+                  const rimGlow = Math.exp(-Math.pow(distEdge / 0.055, 2));
+                  rC += 0.55 * rimGlow;
+                  gC += 0.55 * rimGlow * 0.86;
+                  bC += 0.55 * rimGlow * 0.55;
+                }
+              }
+
+              rC = clamp((clamp(rC, 0, 1.35) / (1 + 0.18 * clamp(rC, 0, 1.35))) * 1.14, 0, 1);
+              gC = clamp((clamp(gC, 0, 1.35) / (1 + 0.18 * clamp(gC, 0, 1.35))) * 1.14, 0, 1);
+              bC = clamp((clamp(bC, 0, 1.35) / (1 + 0.18 * clamp(bC, 0, 1.35))) * 1.14, 0, 1);
+
+              const qz =
+                0.25 *
+                (zGrid[i][j] + zGrid[i + 1][j] + zGrid[i + 1][j + 1] + zGrid[i][j + 1]);
+
+              quadsToDraw.push({
+                z: qz,
+                x0: sxGrid[i][j],
+                y0: syGrid[i][j],
+                x1: sxGrid[i + 1][j],
+                y1: syGrid[i + 1][j],
+                x2: sxGrid[i + 1][j + 1],
+                y2: syGrid[i + 1][j + 1],
+                x3: sxGrid[i][j + 1],
+                y3: syGrid[i][j + 1],
+                color: `rgb(${Math.round(rC * 255)}, ${Math.round(gC * 255)}, ${Math.round(bC * 255)})`,
+              });
+            }
+          }
+
+          if (el.papillae && el.papillae.length > 0) {
+            for (const pap of el.papillae) {
+              if (pap.effU <= sProg * 0.98) {
+                const nCell =
+                  nCamGrid[Math.min(pap.uIdx, Nu - 2)][Math.min(pap.vIdx, Nv - 2)];
+                if (Math.abs(nCell[2]) > 0.14) {
+                  const px = sxGrid[pap.uIdx][pap.vIdx];
+                  const py = syGrid[pap.uIdx][pap.vIdx];
+                  const dxU =
+                    sxGrid[Math.min(pap.uIdx + 1, Nu - 1)][pap.vIdx] -
+                    sxGrid[Math.max(pap.uIdx - 1, 0)][pap.vIdx];
+                  const dyU =
+                    syGrid[Math.min(pap.uIdx + 1, Nu - 1)][pap.vIdx] -
+                    syGrid[Math.max(pap.uIdx - 1, 0)][pap.vIdx];
+                  const ang = Math.atan2(dyU, dxU);
+                  const rScale = pap.radPx * 0.42;
+                  papillaeToDraw.push({
+                    z: zGrid[pap.uIdx][pap.vIdx] - 0.032,
+                    x: px,
+                    y: py,
+                    rx: Math.max(1.1, rScale * 1.15),
+                    ry: Math.max(0.7, rScale * 0.75),
+                    ang,
+                    coreBgr: pap.coreBgr,
+                    rimBgr: pap.rimBgr,
+                  });
+                }
+              }
+            }
+          }
+        }
+
+        const wireVis = globalWireAlpha * (1.0 - 0.82 * smootherstep(0.6, 1.0, sProg));
+        if (wProg > 0.01 && wireVis > 0.04) {
+          const maxUIdx = Math.max(2, Math.round(wProg * Nu));
+          const mult = 0.35 + 0.65 * wireVis;
+          const wr = Math.round(el.wireColor[0] * 255 * mult);
+          const wg = Math.round(el.wireColor[1] * 255 * mult);
+          const wb = Math.round(el.wireColor[2] * 255 * mult);
+          const strokeCol = `rgba(${wr}, ${wg}, ${wb}, 0.62)`;
+
+          for (let j = 0; j < Nv; j += el.wireStrideV) {
+            const pts = [];
+            let zSum = 0;
+            for (let i = 0; i < maxUIdx; i++) {
+              pts.push([sxGrid[i][j], syGrid[i][j]]);
+              zSum += zGrid[i][j];
+            }
+            if (pts.length >= 2) {
+              wiresToDraw.push({ z: zSum / pts.length - 0.015, pts, color: strokeCol });
+            }
+          }
+          for (let i = 0; i < maxUIdx; i += el.wireStrideU) {
+            const pts = [];
+            let zSum = 0;
+            for (let j = 0; j < Nv; j++) {
+              pts.push([sxGrid[i][j], syGrid[i][j]]);
+              zSum += zGrid[i][j];
+            }
+            if (pts.length >= 2) {
+              wiresToDraw.push({ z: zSum / pts.length - 0.015, pts, color: strokeCol });
+            }
+          }
         }
       }
 
-      rafId = requestAnimationFrame(render);
+      // Depth-sort far-to-near
+      quadsToDraw.sort((a, b) => b.z - a.z);
+      papillaeToDraw.sort((a, b) => b.z - a.z);
+      let papPtr = 0;
+
+      for (let i = 0; i < quadsToDraw.length; i++) {
+        const q = quadsToDraw[i];
+        while (papPtr < papillaeToDraw.length && papillaeToDraw[papPtr].z >= q.z) {
+          const p = papillaeToDraw[papPtr++];
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.ang);
+          // coreBgr is [B, G, R] -> RGB is [R, G, B]
+          ctx.fillStyle = `rgb(${p.rimBgr[2]}, ${p.rimBgr[1]}, ${p.rimBgr[0]})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.rx + 0.6, p.ry + 0.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = `rgb(${p.coreBgr[2]}, ${p.coreBgr[1]}, ${p.coreBgr[0]})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = q.color;
+        ctx.strokeStyle = q.color;
+        ctx.lineWidth = 0.45;
+        ctx.beginPath();
+        ctx.moveTo(q.x0, q.y0);
+        ctx.lineTo(q.x1, q.y1);
+        ctx.lineTo(q.x2, q.y2);
+        ctx.lineTo(q.x3, q.y3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      while (papPtr < papillaeToDraw.length) {
+        const p = papillaeToDraw[papPtr++];
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.ang);
+        ctx.fillStyle = `rgb(${p.rimBgr[2]}, ${p.rimBgr[1]}, ${p.rimBgr[0]})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.rx + 0.6, p.ry + 0.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgb(${p.coreBgr[2]}, ${p.coreBgr[1]}, ${p.coreBgr[0]})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.rx, p.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Wireframe lines
+      wiresToDraw.sort((a, b) => b.z - a.z);
+      ctx.lineWidth = 0.8;
+      for (let i = 0; i < wiresToDraw.length; i++) {
+        const wl = wiresToDraw[i];
+        ctx.strokeStyle = wl.color;
+        ctx.beginPath();
+        ctx.moveTo(wl.pts[0][0], wl.pts[0][1]);
+        for (let k = 1; k < wl.pts.length; k++) {
+          ctx.lineTo(wl.pts[k][0], wl.pts[k][1]);
+        }
+        ctx.stroke();
+      }
+
+      // Floating warm botanical pollen particles
+      for (const ap of ambientPts) {
+        const py3 = (((ap.y + 0.18 * t + 0.08 * Math.sin(t * 1.5 + ap.phase) + 1.6) % 3.4) + 3.4) % 3.4 - 1.6;
+        const px3 = ap.x + 0.08 * Math.cos(t * 1.1 + ap.phase);
+        const pr = projectPt([px3, py3, ap.z]);
+        if (pr.sx >= 0 && pr.sx <= w && pr.sy >= 0 && pr.sy <= h) {
+          const twinkle = 0.4 + 0.6 * Math.sin(t * 2.8 + ap.phase);
+          const rad = Math.max(1, ap.size * (4.5 / Math.max(2.5, pr.zDepth)));
+          ctx.fillStyle = `rgba(235, 175, 95, ${(0.55 * twinkle).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(pr.sx, pr.sy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      rafId = requestAnimationFrame(renderFrame);
     };
 
-    rafId = requestAnimationFrame(render);
+    rafId = requestAnimationFrame(renderFrame);
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
@@ -784,9 +2007,9 @@ function SunflowerGrowCanvas({ replayKey }) {
         width: "100%",
         maxWidth: "360px",
         height: "auto",
-        aspectRatio: "360 / 420",
+        aspectRatio: "360 / 560",
         borderRadius: "14px",
-        background: "#050608",
+        background: "#120f14",
         boxShadow: "0 12px 30px rgba(0, 0, 0, 0.75)",
         display: "block",
         margin: "0 auto",
@@ -2905,7 +4128,7 @@ export default function Celebration({ onComplete, onNext }) {
 
   const handleGiftClick = (gift) => {
     setSelectedGift(gift);
-    if (gift.livingPortraitReveal || gift.sunflowerGrowModal) {
+    if (gift.livingPortraitReveal || gift.lilyBouquetModal) {
       setReplayKey((k) => k + 1);
     }
     if (!openedIds.includes(gift.id)) {
@@ -3276,7 +4499,7 @@ export default function Celebration({ onComplete, onNext }) {
         }
 
         .gift-modal-panel.dark-stage {
-          background: #000000;
+          background: #120f14;
           border-color: rgba(255, 255, 255, 0.16);
           color: #ffffff;
         }
@@ -3579,7 +4802,7 @@ export default function Celebration({ onComplete, onNext }) {
         <div className="gift-modal-bg" onClick={() => setSelectedGift(null)}>
           <div
             className={`gift-modal-panel ${
-              selectedGift.livingPortraitReveal || selectedGift.sunflowerGrowModal
+              selectedGift.livingPortraitReveal || selectedGift.lilyBouquetModal
                 ? "dark-stage"
                 : ""
             }`}
@@ -3596,15 +4819,15 @@ export default function Celebration({ onComplete, onNext }) {
             <span className="gift-modal-badge">{selectedGift.badge}</span>
             <h3 className="gift-modal-h3">{selectedGift.title}</h3>
 
-            {selectedGift.sunflowerGrowModal ? (
+            {selectedGift.lilyBouquetModal ? (
               <>
-                <SunflowerGrowCanvas replayKey={replayKey} />
+                <LilyBouquetCanvas replayKey={replayKey} />
                 <button
                   type="button"
                   className="replay-reveal-btn"
                   onClick={() => setReplayKey((k) => k + 1)}
                 >
-                  ↻ Regrow Sunflowers
+                  ↻ Replay Lily Bloom
                 </button>
               </>
             ) : selectedGift.livingPortraitReveal && selectedGift.imageSrc ? (
