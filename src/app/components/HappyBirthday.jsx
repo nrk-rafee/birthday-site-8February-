@@ -5,84 +5,77 @@ const BALLOON_REASONS = [
   {
     id: 1,
     color: "#f472a8",
-    highlight: "#ffadd0",
-    shadow: "#c8467e",
-    text: "Your laugh is my favourite sound",
+    highlight: "#ffbdd9",
+    shadow: "#c44178",
+    accent: "#ffe3ef",
+    text: "Your smile has a quiet magic that brightens any room",
   },
   {
     id: 2,
     color: "#b79ced",
-    highlight: "#dcd0ff",
-    shadow: "#8a6bc9",
-    text: "You make ordinary days feel special",
+    highlight: "#e2d6ff",
+    shadow: "#8565c7",
+    accent: "#f3eeff",
+    text: "You have such a genuine, warm, and thoughtful heart",
   },
   {
     id: 3,
     color: "#6ec6c2",
-    highlight: "#a9ece9",
-    shadow: "#429692",
-    text: "You believed in me when I didn't",
+    highlight: "#b3f0ed",
+    shadow: "#3e918d",
+    accent: "#e5fbfa",
+    text: "Your grace and kindness make you truly unforgettable",
   },
   {
     id: 4,
     color: "#ef6fa3",
-    highlight: "#ffa8cb",
-    shadow: "#c24478",
-    text: "The world is kinder with you in it",
+    highlight: "#ffb6d4",
+    shadow: "#bd3e72",
+    accent: "#ffe6f0",
+    text: "There is a rare sweetness in the way you care for others",
   },
   {
     id: 5,
     color: "#f278a9",
-    highlight: "#ffb3d1",
-    shadow: "#c44b7c",
-    text: "You remember the little things I forget",
+    highlight: "#ffbed8",
+    shadow: "#c24577",
+    accent: "#ffe5f0",
+    text: "Every moment feels lighter and happier with your energy around",
   },
 ];
 
-function AnimatedButterfly({ id, color, delay = 0, driftX = 0 }) {
+function AnimatedButterfly({ color, highlight, shadow, delay = 0, driftX = 0 }) {
   return (
     <div
-      className="hb-butterfly"
+      className="hb-butterfly-wrap"
       style={{
         "--bf-delay": `${delay}s`,
         "--bf-drift": `${driftX}px`,
-        "--bf-wing": color,
+        "--bf-main": color,
+        "--bf-hi": highlight,
+        "--bf-sh": shadow,
       }}
     >
-      <svg viewBox="0 0 64 56" width="38" height="34" aria-hidden="true">
-        <g className="hb-wing-left">
-          <path
-            d="M31 27 C20 8, 4 10, 7 24 C9 32, 21 31, 31 29 Z"
-            fill={color}
-            opacity="0.92"
-          />
-          <path
-            d="M31 30 C18 31, 10 42, 18 48 C25 52, 30 41, 31 32 Z"
-            fill={color}
-            opacity="0.78"
-          />
-        </g>
-        <g className="hb-wing-right">
-          <path
-            d="M33 27 C44 8, 60 10, 57 24 C55 32, 43 31, 33 29 Z"
-            fill={color}
-            opacity="0.92"
-          />
-          <path
-            d="M33 30 C46 31, 54 42, 46 48 C39 52, 34 41, 33 32 Z"
-            fill={color}
-            opacity="0.78"
-          />
-        </g>
-        <ellipse cx="32" cy="30" rx="2.2" ry="11" fill="#3a1c2a" />
-        <path
-          d="M31 20 Q27 13 23 12 M33 20 Q37 13 41 12"
-          stroke="#3a1c2a"
-          strokeWidth="1.6"
-          fill="none"
-          strokeLinecap="round"
-        />
-      </svg>
+      <div className="hb-bf-tilt">
+        <div className="hb-bf-wing hb-bf-wing-left">
+          <span className="hb-bf-forewing" />
+          <span className="hb-bf-hindwing" />
+          <span className="hb-bf-vein" />
+        </div>
+
+        <div className="hb-bf-body">
+          <span className="hb-bf-antenna hb-bf-ant-l" />
+          <span className="hb-bf-antenna hb-bf-ant-r" />
+          <span className="hb-bf-head" />
+          <span className="hb-bf-thorax" />
+        </div>
+
+        <div className="hb-bf-wing hb-bf-wing-right">
+          <span className="hb-bf-forewing" />
+          <span className="hb-bf-hindwing" />
+          <span className="hb-bf-vein" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -98,23 +91,26 @@ export default function HappyBirthday({ onContinue, onNext, onComplete }) {
     const updatedPopped = [...poppedIds, balloon.id];
     setPoppedIds(updatedPopped);
 
-    // Spawn 2 animated butterflies flying up from this balloon
     const baseKey = `${balloon.id}-${Date.now()}`;
     const spawnedButterflies = [
       {
         key: `${baseKey}-a`,
         id: balloon.id,
         color: balloon.color,
+        highlight: balloon.highlight,
+        shadow: balloon.shadow,
         delay: 0,
-        driftX: -48 + (Math.random() - 0.5) * 28,
+        driftX: -54 + (Math.random() - 0.5) * 26,
         leftPct: 12 + (balloon.id - 1) * 18,
       },
       {
         key: `${baseKey}-b`,
         id: balloon.id,
-        color: balloon.highlight,
+        color: balloon.color,
+        highlight: balloon.highlight,
+        shadow: balloon.shadow,
         delay: 0.14,
-        driftX: 52 + (Math.random() - 0.5) * 28,
+        driftX: 56 + (Math.random() - 0.5) * 26,
         leftPct: 16 + (balloon.id - 1) * 18,
       },
     ];
@@ -131,7 +127,7 @@ export default function HappyBirthday({ onContinue, onNext, onComplete }) {
       setButterflies((prev) =>
         prev.filter((b) => !b.key.startsWith(baseKey))
       );
-    }, 2400);
+    }, 2500);
 
     setTimeout(() => {
       setPopBursts((prev) => prev.filter((p) => p.id !== burstId));
@@ -333,49 +329,205 @@ export default function HappyBirthday({ onContinue, onNext, onComplete }) {
           }
         }
 
-        .hb-butterfly {
+        /* Realistic CSS Butterfly */
+        .hb-butterfly-wrap {
+          position: relative;
+          width: 48px;
+          height: 42px;
+          perspective: 220px;
+          filter: drop-shadow(0 6px 10px rgba(45, 22, 34, 0.18));
+          animation: hbButterflyAscend 2.35s cubic-bezier(0.2, 0.82, 0.34, 1) var(--bf-delay, 0s) forwards;
+        }
+
+        .hb-bf-tilt {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          transform-style: preserve-3d;
+          animation: hbButterflyBank 1.1s ease-in-out infinite alternate;
+        }
+
+        .hb-bf-wing {
           position: absolute;
-          top: 24px;
-          left: var(--bf-left, 50%);
-          z-index: 25;
+          top: 4px;
+          width: 22px;
+          height: 30px;
+          transform-style: preserve-3d;
+        }
+
+        .hb-bf-wing-left {
+          left: 2px;
+          transform-origin: 100% 52%;
+          animation: hbWingFlapLeft 0.19s ease-in-out infinite alternate;
+        }
+
+        .hb-bf-wing-right {
+          right: 2px;
+          transform-origin: 0% 52%;
+          animation: hbWingFlapRight 0.19s ease-in-out infinite alternate;
+        }
+
+        .hb-bf-forewing {
+          position: absolute;
+          top: 0;
+          width: 21px;
+          height: 18px;
+          background:
+            radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.72) 0%, transparent 55%),
+            linear-gradient(145deg, var(--bf-hi) 0%, var(--bf-main) 65%, var(--bf-sh) 100%);
+          border: 0.8px solid rgba(255, 255, 255, 0.55);
+          box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.5);
+        }
+
+        .hb-bf-wing-left .hb-bf-forewing {
+          right: 0;
+          border-radius: 85% 25% 18% 72% / 85% 30% 15% 65%;
+          transform: rotate(-12deg);
+        }
+
+        .hb-bf-wing-right .hb-bf-forewing {
+          left: 0;
+          border-radius: 25% 85% 72% 18% / 30% 85% 65% 15%;
+          transform: rotate(12deg);
+        }
+
+        .hb-bf-hindwing {
+          position: absolute;
+          bottom: 1px;
+          width: 16px;
+          height: 14px;
+          background:
+            radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.45) 0%, transparent 65%),
+            linear-gradient(160deg, var(--bf-main) 0%, var(--bf-sh) 100%);
+          border: 0.7px solid rgba(255, 255, 255, 0.35);
+        }
+
+        .hb-bf-wing-left .hb-bf-hindwing {
+          right: 1px;
+          border-radius: 20% 70% 85% 45% / 20% 60% 85% 55%;
+          transform: rotate(10deg);
+        }
+
+        .hb-bf-wing-right .hb-bf-hindwing {
+          left: 1px;
+          border-radius: 70% 20% 45% 85% / 60% 20% 55% 85%;
+          transform: rotate(-10deg);
+        }
+
+        .hb-bf-vein {
+          position: absolute;
+          top: 5px;
+          width: 12px;
+          height: 14px;
+          border-top: 1px solid rgba(255, 255, 255, 0.55);
           pointer-events: none;
-          animation: hbButterflyFly 2.2s cubic-bezier(0.22, 0.85, 0.36, 1) var(--bf-delay, 0s) forwards;
+        }
+        .hb-bf-wing-left .hb-bf-vein {
+          right: 3px;
+          border-right: 1px solid rgba(255, 255, 255, 0.45);
+          border-top-right-radius: 10px;
+        }
+        .hb-bf-wing-right .hb-bf-vein {
+          left: 3px;
+          border-left: 1px solid rgba(255, 255, 255, 0.45);
+          border-top-left-radius: 10px;
         }
 
-        .hb-wing-left {
-          transform-origin: 31px 29px;
-          animation: hbFlapLeft 0.24s ease-in-out infinite alternate;
-        }
-        .hb-wing-right {
-          transform-origin: 33px 29px;
-          animation: hbFlapRight 0.24s ease-in-out infinite alternate;
-        }
-
-        @keyframes hbFlapLeft {
-          0% { transform: rotateY(0deg) rotate(0deg); }
-          100% { transform: rotateY(65deg) rotate(8deg); }
-        }
-        @keyframes hbFlapRight {
-          0% { transform: rotateY(0deg) rotate(0deg); }
-          100% { transform: rotateY(-65deg) rotate(-8deg); }
+        .hb-bf-body {
+          position: absolute;
+          left: 50%;
+          top: 9px;
+          width: 4px;
+          height: 20px;
+          transform: translateX(-50%);
+          z-index: 4;
         }
 
-        @keyframes hbButterflyFly {
+        .hb-bf-thorax {
+          position: absolute;
+          top: 4px;
+          left: 50%;
+          width: 4px;
+          height: 14px;
+          transform: translateX(-50%);
+          border-radius: 999px;
+          background: linear-gradient(180deg, #4a2838 0%, #26131c 100%);
+        }
+
+        .hb-bf-head {
+          position: absolute;
+          top: 0;
+          left: 50%;
+          width: 4.5px;
+          height: 4.5px;
+          transform: translateX(-50%);
+          border-radius: 50%;
+          background: #26131c;
+        }
+
+        .hb-bf-antenna {
+          position: absolute;
+          top: -6px;
+          width: 6px;
+          height: 7px;
+          border-top: 1px solid #3c1f2d;
+        }
+        .hb-bf-ant-l {
+          right: 2px;
+          border-right: 1px solid #3c1f2d;
+          border-top-right-radius: 6px;
+          transform: rotate(-14deg);
+        }
+        .hb-bf-ant-r {
+          left: 2px;
+          border-left: 1px solid #3c1f2d;
+          border-top-left-radius: 6px;
+          transform: rotate(14deg);
+        }
+
+        @keyframes hbWingFlapLeft {
+          0% {
+            transform: rotateY(8deg) rotateZ(-4deg);
+          }
+          100% {
+            transform: rotateY(68deg) rotateZ(7deg);
+          }
+        }
+
+        @keyframes hbWingFlapRight {
+          0% {
+            transform: rotateY(-8deg) rotateZ(4deg);
+          }
+          100% {
+            transform: rotateY(-68deg) rotateZ(-7deg);
+          }
+        }
+
+        @keyframes hbButterflyBank {
+          0% {
+            transform: rotate(-12deg) scale(0.96);
+          }
+          100% {
+            transform: rotate(14deg) scale(1.04);
+          }
+        }
+
+        @keyframes hbButterflyAscend {
           0% {
             opacity: 0;
-            transform: translate3d(0, 12px, 0) scale(0.55) rotate(-8deg);
+            transform: translate3d(0, 14px, 0) scale(0.5);
           }
-          18% {
+          16% {
             opacity: 1;
-            transform: translate3d(calc(var(--bf-drift) * 0.25), -26px, 0) scale(1) rotate(10deg);
+            transform: translate3d(calc(var(--bf-drift) * 0.22), -24px, 0) scale(0.98);
           }
-          55% {
+          58% {
             opacity: 1;
-            transform: translate3d(calc(var(--bf-drift) * 0.72), -88px, 0) scale(1.06) rotate(-12deg);
+            transform: translate3d(calc(var(--bf-drift) * 0.72), -94px, 0) scale(1.06);
           }
           100% {
             opacity: 0;
-            transform: translate3d(var(--bf-drift), -165px, 0) scale(0.92) rotate(8deg);
+            transform: translate3d(var(--bf-drift), -175px, 0) scale(0.9);
           }
         }
 
@@ -474,8 +626,9 @@ export default function HappyBirthday({ onContinue, onNext, onComplete }) {
             }}
           >
             <AnimatedButterfly
-              id={bf.id}
               color={bf.color}
+              highlight={bf.highlight}
+              shadow={bf.shadow}
               delay={bf.delay}
               driftX={bf.driftX}
             />
