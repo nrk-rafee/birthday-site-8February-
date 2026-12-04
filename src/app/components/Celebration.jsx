@@ -16,12 +16,11 @@ const GIFTS = [
     label: "Gift 1",
     color: "#f2b5b5",
     ribbon: "#ffffff",
-    badge: "SURPRISE 01",
-    emoji: "💌",
-    title: "A Little Note For You",
-    message:
-      "Happy Birthday! Wishing you a day filled with warm smiles, gentle moments, and everything that makes you genuinely happy.",
-    note: "Tap ✕ to close and open another gift.",
+    badge: "SURPRISE 01 • SUNFLOWER POINT-LINES",
+    emoji: "🌻",
+    title: "Growing Sunflowers For You",
+    sunflowerGrowModal: true,
+    note: "Grows from the base into blooming sunflowers and sways gently in motion.",
   },
   {
     id: 2,
@@ -565,7 +564,239 @@ function isPointInPoly(pt, poly) {
 }
 
 // ==========================================
-// FULL-SCREEN DRONE LIGHT SHOW (SURPRISE 04)
+// GIFT 1: SUNFLOWER POINT-LINES GROW & MOVE
+// ==========================================
+function SunflowerGrowCanvas({ replayKey }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    let rafId;
+    let cancelled = false;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const w = 360;
+    const h = 420;
+    canvas.width = w;
+    canvas.height = h;
+
+    // Pre-generate point-line particles for stems, leaves, and sunflowers
+    const particles = [];
+    const baseX = w * 0.52;
+    const groundY = h * 0.94;
+
+    const flowers = [
+      { tipX: w * 0.36, tipY: h * 0.24, r: 54, petals: 28, growStart: 0.45, swayAmp: 5.5, swayFreq: 1.4 },
+      { tipX: w * 0.72, tipY: h * 0.38, r: 44, petals: 24, growStart: 0.9, swayAmp: 6.5, swayFreq: 1.7 },
+      { tipX: w * 0.28, tipY: h * 0.56, r: 38, petals: 22, growStart: 1.35, swayAmp: 4.8, swayFreq: 1.55 },
+      { tipX: w * 0.76, tipY: h * 0.64, r: 32, petals: 20, growStart: 1.75, swayAmp: 7.0, swayFreq: 1.9 },
+    ];
+
+    // Stem point-lines growing upward from groundY
+    flowers.forEach((fl, fIdx) => {
+      const ctrlX = baseX + (fl.tipX - baseX) * 0.3 + (fIdx % 2 === 0 ? -16 : 16);
+      const ctrlY = groundY - (groundY - fl.tipY) * 0.55;
+      const steps = 42;
+
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const bx =
+          (1 - t) * (1 - t) * baseX +
+          2 * (1 - t) * t * ctrlX +
+          t * t * fl.tipX;
+        const by =
+          (1 - t) * (1 - t) * groundY +
+          2 * (1 - t) * t * ctrlY +
+          t * t * fl.tipY;
+
+        for (let k = 0; k < 5; k++) {
+          const jitterX = (Math.random() - 0.5) * 6;
+          const jitterY = (Math.random() - 0.5) * 4;
+          particles.push({
+            kind: "stem",
+            bx: bx + jitterX,
+            by: by + jitterY,
+            anchorX: baseX,
+            anchorY: groundY,
+            growAt: fl.growStart * 0.7 + t * 0.85,
+            swayAmp: fl.swayAmp * t,
+            swayFreq: fl.swayFreq,
+            phase: Math.random() * Math.PI * 2,
+            col: `rgba(${45 + Math.floor(Math.random() * 35)}, ${105 + Math.floor(Math.random() * 55)}, ${35 + Math.floor(Math.random() * 25)}, 0.88)`,
+            r: 1.4 + Math.random() * 1.1,
+          });
+        }
+      }
+
+      // Leaf point-lines along stem
+      const leafT = 0.42;
+      const lx0 =
+        (1 - leafT) * (1 - leafT) * baseX +
+        2 * (1 - leafT) * leafT * ctrlX +
+        leafT * leafT * fl.tipX;
+      const ly0 =
+        (1 - leafT) * (1 - leafT) * groundY +
+        2 * (1 - leafT) * leafT * ctrlY +
+        leafT * leafT * fl.tipY;
+      const leafDir = fIdx % 2 === 0 ? -1 : 1;
+
+      for (let i = 0; i < 45; i++) {
+        const u = Math.random();
+        const v = (Math.random() - 0.5) * 2;
+        const px = lx0 + leafDir * u * 36 + v * 7;
+        const py = ly0 - u * 16 + Math.abs(v) * 6 * leafDir;
+        particles.push({
+          kind: "leaf",
+          bx: px,
+          by: py,
+          anchorX: baseX,
+          anchorY: groundY,
+          growAt: fl.growStart * 0.7 + 0.45 + u * 0.35,
+          swayAmp: fl.swayAmp * 0.65,
+          swayFreq: fl.swayFreq,
+          phase: Math.random() * Math.PI * 2,
+          col: `rgba(${55 + Math.floor(Math.random() * 40)}, ${125 + Math.floor(Math.random() * 60)}, ${40 + Math.floor(Math.random() * 25)}, 0.9)`,
+          r: 1.5 + Math.random() * 1.1,
+        });
+      }
+
+      // Petals (point-lines radiating around flower head)
+      for (let p = 0; p < fl.petals; p++) {
+        const ang = (p / fl.petals) * Math.PI * 2;
+        const petalLen = fl.r * (0.72 + Math.random() * 0.32);
+        for (let seg = 1; seg <= 7; seg++) {
+          const frac = seg / 7;
+          const dist = fl.r * 0.34 + petalLen * frac;
+          const spread = Math.sin(frac * Math.PI) * 0.16;
+          const a = ang + (Math.random() - 0.5) * spread;
+          const px = fl.tipX + Math.cos(a) * dist;
+          const py = fl.tipY + Math.sin(a) * dist;
+          const goldMix = Math.min(1, frac * 1.15);
+          const red = Math.round(235 + 20 * goldMix);
+          const green = Math.round(155 + 85 * goldMix);
+          const blue = Math.round(25 + 45 * frac);
+
+          particles.push({
+            kind: "petal",
+            bx: px,
+            by: py,
+            tipX: fl.tipX,
+            tipY: fl.tipY,
+            anchorX: baseX,
+            anchorY: groundY,
+            growAt: fl.growStart + frac * 0.55 + Math.random() * 0.15,
+            swayAmp: fl.swayAmp,
+            swayFreq: fl.swayFreq,
+            phase: Math.random() * Math.PI * 2,
+            col: `rgba(${red}, ${green}, ${blue}, 0.94)`,
+            r: 1.5 + Math.random() * 1.2,
+          });
+        }
+      }
+
+      // Center seeds / florets
+      const coreR = fl.r * 0.36;
+      for (let c = 0; c < 65; c++) {
+        const rad = Math.sqrt(Math.random()) * coreR;
+        const th = c * 2.39996;
+        const px = fl.tipX + Math.cos(th) * rad;
+        const py = fl.tipY + Math.sin(th) * rad;
+        particles.push({
+          kind: "core",
+          bx: px,
+          by: py,
+          anchorX: baseX,
+          anchorY: groundY,
+          growAt: fl.growStart + 0.35 + Math.random() * 0.25,
+          swayAmp: fl.swayAmp,
+          swayFreq: fl.swayFreq,
+          phase: Math.random() * Math.PI * 2,
+          col: rad > coreR * 0.72 ? "rgba(110, 48, 16, 0.95)" : "rgba(58, 24, 10, 0.96)",
+          r: 1.5 + Math.random() * 1.1,
+        });
+      }
+    });
+
+    const t0 = performance.now();
+
+    const render = (now) => {
+      if (cancelled) return;
+      const elapsed = (now - t0) / 1000;
+
+      ctx.fillStyle = "#050608";
+      ctx.fillRect(0, 0, w, h);
+
+      // Ground line / soil base
+      const soilGrad = ctx.createLinearGradient(0, groundY - 6, 0, h);
+      soilGrad.addColorStop(0, "rgba(62, 38, 22, 0.65)");
+      soilGrad.addColorStop(1, "rgba(24, 14, 9, 0.98)");
+      ctx.fillStyle = soilGrad;
+      ctx.fillRect(0, groundY, w, h - groundY);
+
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        const gProg = smoothstep((elapsed - pt.growAt) / 0.55);
+        if (gProg <= 0) continue;
+
+        // Continuous gentle breeze motion after & during growth
+        const breeze = Math.sin(elapsed * pt.swayFreq + pt.phase) * pt.swayAmp;
+        const liftFactor = Math.max(0, (groundY - pt.by) / groundY);
+        const swayX = breeze * liftFactor;
+        const swayY = Math.cos(elapsed * pt.swayFreq * 0.8 + pt.phase) * 1.6 * liftFactor;
+
+        const targetX = pt.bx + swayX;
+        const targetY = pt.by + swayY;
+
+        const x = pt.anchorX + (targetX - pt.anchorX) * gProg;
+        const y = pt.anchorY + (targetY - pt.anchorY) * gProg;
+
+        ctx.beginPath();
+        ctx.arc(x, y, pt.r, 0, Math.PI * 2);
+        ctx.fillStyle = pt.col;
+        ctx.fill();
+
+        // Subtle point-line thread toward neighbor/base
+        if (i % 3 === 0 && gProg > 0.65) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + swayX * 0.14, y + 2.2);
+          ctx.strokeStyle = pt.col;
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+        }
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [replayKey]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{
+        width: "100%",
+        maxWidth: "360px",
+        height: "auto",
+        aspectRatio: "360 / 420",
+        borderRadius: "14px",
+        background: "#050608",
+        boxShadow: "0 12px 30px rgba(0, 0, 0, 0.75)",
+        display: "block",
+        margin: "0 auto",
+      }}
+    />
+  );
+}
+
+// ==========================================
+// FULL-SCREEN DRONE LIGHT SHOW (SURPRISE 04 WITH AUTO SOUND)
 // ==========================================
 function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
   const canvasRef = useRef(null);
@@ -587,7 +818,166 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     dpr: 1,
   });
 
-  // Build Skyline Offscreen Canvas
+  const audioRef = useRef({
+    ctx: null,
+    master: null,
+    noiseBuf: null,
+  });
+
+  const initOrResumeAudio = useCallback(() => {
+    try {
+      if (!audioRef.current.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        const ctx = new AudioCtx();
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.ratio.value = 6;
+        const master = ctx.createGain();
+        master.gain.value = 0.65;
+        master.connect(comp);
+        comp.connect(ctx.destination);
+
+        const len = ctx.sampleRate * 2;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+        audioRef.current = { ctx, master, noiseBuf: buf };
+      }
+      if (audioRef.current.ctx.state === "suspended") {
+        audioRef.current.ctx.resume().catch(() => {});
+      }
+      return audioRef.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const playAutoLaunchSound = useCallback(
+    (normX) => {
+      const au = initOrResumeAudio();
+      if (!au || !au.ctx || au.ctx.state !== "running") return;
+      const { ctx, master, noiseBuf } = au;
+      const now = ctx.currentTime;
+      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (panner) {
+        panner.pan.value = clamp((normX - 0.5) * 1.8, -1, 1);
+        panner.connect(master);
+      }
+      const dest = panner || master;
+
+      if (Math.random() < 0.55) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(750 + Math.random() * 250, now);
+        osc.frequency.exponentialRampToValueAtTime(1900 + Math.random() * 750, now + 0.9);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.032, now + 0.1);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.95);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(now);
+        osc.stop(now + 0.96);
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bpf = ctx.createBiquadFilter();
+      bpf.type = "bandpass";
+      bpf.frequency.setValueAtTime(2500, now);
+      bpf.frequency.exponentialRampToValueAtTime(4800, now + 0.85);
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(0.045, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      src.connect(bpf);
+      bpf.connect(hg);
+      hg.connect(dest);
+      src.start(now);
+      src.stop(now + 0.92);
+    },
+    [initOrResumeAudio]
+  );
+
+  const playAutoBurstSound = useCallback(
+    (normX, normY, isWillow) => {
+      const au = initOrResumeAudio();
+      if (!au || !au.ctx || au.ctx.state !== "running") return;
+      const { ctx, master, noiseBuf } = au;
+      const delay = 0.04 + (1 - normY) * 0.15;
+      const tStart = ctx.currentTime + delay;
+
+      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      if (panner) {
+        panner.pan.value = clamp((normX - 0.5) * 1.8, -1, 1);
+        panner.connect(master);
+      }
+      const dest = panner || master;
+
+      const thump = ctx.createOscillator();
+      const tg = ctx.createGain();
+      thump.type = "sine";
+      thump.frequency.setValueAtTime(95, tStart);
+      thump.frequency.exponentialRampToValueAtTime(38, tStart + 0.42);
+      tg.gain.setValueAtTime(0.24, tStart);
+      tg.gain.exponentialRampToValueAtTime(0.001, tStart + 0.44);
+      thump.connect(tg);
+      tg.connect(dest);
+      thump.start(tStart);
+      thump.stop(tStart + 0.45);
+
+      const rSrc = ctx.createBufferSource();
+      rSrc.buffer = noiseBuf;
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = "lowpass";
+      lpf.frequency.setValueAtTime(1200, tStart);
+      lpf.frequency.exponentialRampToValueAtTime(160, tStart + 1.3);
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0.2, tStart);
+      rg.gain.exponentialRampToValueAtTime(0.001, tStart + 1.4);
+      rSrc.connect(lpf);
+      lpf.connect(rg);
+      rg.connect(dest);
+      rSrc.start(tStart);
+      rSrc.stop(tStart + 1.42);
+
+      if (isWillow || Math.random() < 0.35) {
+        const popCount = 24 + Math.floor(Math.random() * 24);
+        const popStart = tStart + (isWillow ? 1.3 : 0.75);
+        for (let p = 0; p < popCount; p++) {
+          const pt = popStart + Math.random() * 1.0;
+          const dur = 0.012 + Math.random() * 0.018;
+          const pSrc = ctx.createBufferSource();
+          pSrc.buffer = noiseBuf;
+          const pHpf = ctx.createBiquadFilter();
+          pHpf.type = "highpass";
+          pHpf.frequency.value = 2400;
+          const pg = ctx.createGain();
+          pg.gain.setValueAtTime(0.08, pt);
+          pg.gain.exponentialRampToValueAtTime(0.001, pt + dur);
+          pSrc.connect(pHpf);
+          pHpf.connect(pg);
+          pg.connect(dest);
+          pSrc.start(pt, Math.random() * 1.5, dur + 0.01);
+        }
+      }
+    },
+    [initOrResumeAudio]
+  );
+
+  useEffect(() => {
+    initOrResumeAudio();
+    const unlock = () => initOrResumeAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      if (audioRef.current.ctx && audioRef.current.ctx.state !== "closed") {
+        audioRef.current.ctx.close().catch(() => {});
+      }
+    };
+  }, [initOrResumeAudio]);
+
   const buildSkyline = useCallback((W, H, dpr) => {
     const off = document.createElement("canvas");
     off.width = Math.max(1, Math.floor(W * dpr));
@@ -638,13 +1028,13 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     return off;
   }, []);
 
-  // Process photo + name + crescent moon into clear Drone particles
   const buildDroneShowData = useCallback((img, W, H, nameStr) => {
     const horizon = H * 0.965;
     const rawText = (nameStr || "").trim().toUpperCase();
-    const lines = rawText.includes("NASIMA") && rawText.startsWith("HAPPY BIRTHDAY ")
-      ? ["HAPPY BIRTHDAY", "NASIMA"]
-      : [rawText.slice(0, 26)].filter(Boolean);
+    const lines =
+      rawText.includes("NASIMA") && rawText.startsWith("HAPPY BIRTHDAY ")
+        ? ["HAPPY BIRTHDAY", "NASIMA"]
+        : [rawText.slice(0, 26)].filter(Boolean);
 
     const lineCount = lines.length;
     const singleLineH = Math.min(H * 0.046, W * 0.068);
@@ -662,7 +1052,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     octx.drawImage(img, 0, 0, AW, AH);
     const pixels = octx.getImageData(0, 0, AW, AH).data;
 
-    // Border background sampling + k-means
     const samples = [];
     const upperRows = Math.floor(AH * 0.62);
     for (let y = 0; y < upperRows; y++) {
@@ -913,7 +1302,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     }
     const FACE_L = Math.max(0.3, fL);
 
-    // Clear large portrait layout (like 2nd box clarity)
     const scale = Math.min((W * 0.92) / AW, (room - textH - gap) / AH);
     const portraitW = AW * scale;
     const portraitH = AH * scale;
@@ -934,7 +1322,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       return dx * dx + dy * dy <= 1;
     };
 
-    // High-clarity dense grid spacing so face, hands, and outfit look crisp and recognizable
     const sp = clamp(Math.min(portraitW, portraitH) / 66, 4.2, 6.2);
     const droneTargets = [];
     const cellSize = sp * 0.58;
@@ -996,7 +1383,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       return [Math.round(cr * v), Math.round(cg * v), Math.round(cb * v)];
     };
 
-    // Full subject structured grid so eyes, smile, hands, and dress read clearly
     const rowStep = sp * 0.866;
     let rowIdx = 0;
     for (let ty = topY; ty < topY + portraitH; ty += rowStep, rowIdx++) {
@@ -1034,7 +1420,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
     }
 
-    // Crescent Moon above hand / sky area
     const moonCx = leftX + portraitW * 0.22;
     const moonCy = topY + portraitH * 0.22;
     const moonR = Math.max(22, Math.min(W, H) * 0.048);
@@ -1063,7 +1448,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
     }
 
-    // Single-stroke Drone Text underneath portrait: HAPPY BIRTHDAY / NASIMA
     if (lines.length > 0 && textH > 0) {
       const baseUnit = singleLineH / 6;
       lines.forEach((lineText, lIdx) => {
@@ -1120,7 +1504,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       });
     }
 
-    // Launch spots & Fibonacci sphere
     const N = droneTargets.length;
     const sortedByX = [...droneTargets].sort((a, b) => a.tx - b.tx);
     const cols = Math.max(1, Math.ceil(N / 10));
@@ -1217,84 +1600,92 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     };
   }, [photoSrc, droneName, buildSkyline, buildDroneShowData]);
 
-  const launchRocket = useCallback((W, H, pBox) => {
-    const horizon = H * 0.965;
-    const pad = Math.min(W, H) * 0.1;
-    let tx = W * (0.04 + Math.random() * 0.92);
-    let ty = horizon * (0.08 + Math.random() * 0.65);
+  const launchRocket = useCallback(
+    (W, H, pBox) => {
+      const horizon = H * 0.965;
+      const pad = Math.min(W, H) * 0.1;
+      let tx = W * (0.04 + Math.random() * 0.92);
+      let ty = horizon * (0.08 + Math.random() * 0.65);
 
-    for (let attempt = 0; attempt < 30; attempt++) {
-      const cx = W * (0.04 + Math.random() * 0.92);
-      const cy = horizon * (0.08 + Math.random() * 0.65);
-      const insidePortrait =
-        cx > pBox.x - pad &&
-        cx < pBox.x + pBox.w + pad &&
-        cy > pBox.y - pad &&
-        cy < pBox.y + pBox.h + pad;
-      if (!insidePortrait) {
-        tx = cx;
-        ty = cy;
-        break;
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const cx = W * (0.04 + Math.random() * 0.92);
+        const cy = horizon * (0.08 + Math.random() * 0.65);
+        const insidePortrait =
+          cx > pBox.x - pad &&
+          cx < pBox.x + pBox.w + pad &&
+          cy > pBox.y - pad &&
+          cy < pBox.y + pBox.h + pad;
+        if (!insidePortrait) {
+          tx = cx;
+          ty = cy;
+          break;
+        }
       }
-    }
 
-    const sx = tx + (Math.random() - 0.5) * 60;
-    const sy = horizon;
-    const dur = 0.9 + Math.random() * 0.6;
-    showStateRef.current.rockets.push({
-      sx,
-      sy,
-      tx,
-      ty,
-      elapsed: 0,
-      dur,
-    });
-  }, []);
+      const sx = tx + (Math.random() - 0.5) * 60;
+      const sy = horizon;
+      const dur = 0.9 + Math.random() * 0.6;
+      showStateRef.current.rockets.push({
+        sx,
+        sy,
+        tx,
+        ty,
+        elapsed: 0,
+        dur,
+      });
+      playAutoLaunchSound(sx / Math.max(1, W));
+    },
+    [playAutoLaunchSound]
+  );
 
-  const burstRocket = useCallback((x, y, W, H) => {
-    const count = 110 + Math.floor(Math.random() * 80);
-    const baseSpeed = Math.min(W, H) * (0.18 + Math.random() * 0.1);
-    const isRing = Math.random() < 0.3;
-    const isWillow = !isRing && Math.random() < 0.18;
-    const palettes = [
-      [0, 30],
-      [45, 55],
-      [120, 160],
-      [190, 210],
-      [280, 320],
-      [330, 350],
-    ];
-    const pal = palettes[Math.floor(Math.random() * palettes.length)];
-    const hue = pal[0] + Math.random() * (pal[1] - pal[0]);
+  const burstRocket = useCallback(
+    (x, y, W, H) => {
+      const count = 110 + Math.floor(Math.random() * 80);
+      const baseSpeed = Math.min(W, H) * (0.18 + Math.random() * 0.1);
+      const isRing = Math.random() < 0.3;
+      const isWillow = !isRing && Math.random() < 0.18;
+      const palettes = [
+        [0, 30],
+        [45, 55],
+        [120, 160],
+        [190, 210],
+        [280, 320],
+        [330, 350],
+      ];
+      const pal = palettes[Math.floor(Math.random() * palettes.length)];
+      const hue = pal[0] + Math.random() * (pal[1] - pal[0]);
 
-    for (let i = 0; i < count; i++) {
-      const ang = isRing
-        ? (i / count) * Math.PI * 2
-        : Math.random() * Math.PI * 2;
-      const spd = isRing
-        ? baseSpeed
-        : baseSpeed * (0.25 + Math.pow(Math.random(), 0.6) * 0.85);
-      showStateRef.current.sparks.push({
+      for (let i = 0; i < count; i++) {
+        const ang = isRing
+          ? (i / count) * Math.PI * 2
+          : Math.random() * Math.PI * 2;
+        const spd = isRing
+          ? baseSpeed
+          : baseSpeed * (0.25 + Math.pow(Math.random(), 0.6) * 0.85);
+        showStateRef.current.sparks.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0,
+          maxLife: isWillow ? 2.6 + Math.random() : 1.3 + Math.random() * 0.9,
+          drag: isWillow ? 1.6 : 1.1,
+          isWillow,
+          hue,
+        });
+      }
+
+      showStateRef.current.flashes.push({
         x,
         y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
         life: 0,
-        maxLife: isWillow ? 2.6 + Math.random() : 1.3 + Math.random() * 0.9,
-        drag: isWillow ? 1.6 : 1.1,
-        isWillow,
-        hue,
+        maxLife: 0.6,
+        r: 0.32 * Math.min(W, H),
       });
-    }
-
-    showStateRef.current.flashes.push({
-      x,
-      y,
-      life: 0,
-      maxLife: 0.6,
-      r: 0.32 * Math.min(W, H),
-    });
-  }, []);
+      playAutoBurstSound(x / Math.max(1, W), y / Math.max(1, H), isWillow);
+    },
+    [playAutoBurstSound]
+  );
 
   useEffect(() => {
     let rafId;
@@ -1325,7 +1716,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Fireworks behind drones
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
 
@@ -1412,7 +1802,6 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
       ctx.restore();
 
-      // Drones
       const drones = st.drones;
       const sp = st.sp || 5;
       const dotR = Math.max(1.55, sp * 0.24);
@@ -1560,6 +1949,7 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
   }, [launchRocket, burstRocket]);
 
   const handleSkyClick = () => {
+    initOrResumeAudio();
     const st = showStateRef.current;
     const loopT = ((performance.now() - st.startTime) / 1000) % 27;
     if (loopT < 4.8) {
@@ -2355,7 +2745,6 @@ export default function Celebration({ onComplete, onNext }) {
     }
   };
 
-  // Single-stroke slice builder: works for loops, side cuts, or center cuts in ONE swipe
   const buildSingleSwipeSlice = (pts) => {
     if (!pts || pts.length < 2) return null;
     const start = pts[0];
@@ -2516,7 +2905,7 @@ export default function Celebration({ onComplete, onNext }) {
 
   const handleGiftClick = (gift) => {
     setSelectedGift(gift);
-    if (gift.livingPortraitReveal) {
+    if (gift.livingPortraitReveal || gift.sunflowerGrowModal) {
       setReplayKey((k) => k + 1);
     }
     if (!openedIds.includes(gift.id)) {
@@ -2930,11 +3319,6 @@ export default function Celebration({ onComplete, onNext }) {
           color: #ffd6e5;
         }
 
-        .gift-modal-emoji {
-          font-size: 2.6rem;
-          margin-bottom: 6px;
-        }
-
         .gift-modal-h3 {
           margin: 0 0 10px;
           font-size: 1.32rem;
@@ -2944,13 +3328,6 @@ export default function Celebration({ onComplete, onNext }) {
 
         .gift-modal-panel.dark-stage .gift-modal-h3 {
           color: #ffffff;
-        }
-
-        .gift-modal-p {
-          margin: 0 0 12px;
-          font-size: 0.95rem;
-          line-height: 1.55;
-          color: #543039;
         }
 
         .full-note-photo {
@@ -3201,7 +3578,11 @@ export default function Celebration({ onComplete, onNext }) {
       {selectedGift && !selectedGift.droneShowModal && (
         <div className="gift-modal-bg" onClick={() => setSelectedGift(null)}>
           <div
-            className={`gift-modal-panel ${selectedGift.livingPortraitReveal ? "dark-stage" : ""}`}
+            className={`gift-modal-panel ${
+              selectedGift.livingPortraitReveal || selectedGift.sunflowerGrowModal
+                ? "dark-stage"
+                : ""
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -3213,12 +3594,20 @@ export default function Celebration({ onComplete, onNext }) {
               ✕
             </button>
             <span className="gift-modal-badge">{selectedGift.badge}</span>
-            {!selectedGift.imageSrc && (
-              <div className="gift-modal-emoji">{selectedGift.emoji}</div>
-            )}
             <h3 className="gift-modal-h3">{selectedGift.title}</h3>
 
-            {selectedGift.livingPortraitReveal && selectedGift.imageSrc ? (
+            {selectedGift.sunflowerGrowModal ? (
+              <>
+                <SunflowerGrowCanvas replayKey={replayKey} />
+                <button
+                  type="button"
+                  className="replay-reveal-btn"
+                  onClick={() => setReplayKey((k) => k + 1)}
+                >
+                  ↻ Regrow Sunflowers
+                </button>
+              </>
+            ) : selectedGift.livingPortraitReveal && selectedGift.imageSrc ? (
               <>
                 <LivingPortraitReveal
                   src={selectedGift.imageSrc}
@@ -3238,9 +3627,7 @@ export default function Celebration({ onComplete, onNext }) {
                 alt={selectedGift.title}
                 className="full-note-photo"
               />
-            ) : (
-              <p className="gift-modal-p">{selectedGift.message}</p>
-            )}
+            ) : null}
 
             <p className="gift-modal-note">{selectedGift.note}</p>
           </div>
