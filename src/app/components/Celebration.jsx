@@ -16,11 +16,11 @@ const GIFTS = [
     label: "Gift 1",
     color: "#f2b5b5",
     ribbon: "#ffffff",
-    badge: "SURPRISE 01 • LILIUM ORIENTALIS 3D",
+    badge: "SURPRISE 01 • LILIUM ORIENTALIS",
     emoji: "🌸",
     title: "3D Botanical Lily Bouquet For You",
     lilyBouquetModal: true,
-    note: "Grows from stems & leaves into blooming Oriental Lilies and sways gently in motion.",
+    note: "Grows from stems & leaves into blooming Oriental Lilies with drifting petals & golden glow.",
   },
   {
     id: 2,
@@ -1159,7 +1159,6 @@ function buildLilyBouquetElements() {
   function makeStamensAndPistil(center, basis, scale, wireT0, wireT1, surfT0, surfT1) {
     const out = [];
 
-    // Central Pistil
     const NuS = 18;
     const NvS = 9;
     const p0 = [0, 0, 0];
@@ -1244,7 +1243,6 @@ function buildLilyBouquetElements() {
       papillae: [],
     });
 
-    // Six Curved Filaments + Anthers
     for (let k = 0; k < 6; k++) {
       const az = k * (Math.PI / 3) + 0.26;
       const ca = Math.cos(az);
@@ -1330,16 +1328,15 @@ function buildLilyBouquetElements() {
         papillae: [],
       });
 
-      // Anther
       const NuA = 10;
       const NvA = 8;
       const antherLen = 0.145 * scale;
       const radDir = [ca, 0, sa];
       const tanDir = [-sa, 0, ca];
       const aAxis = normalize3([
-        0.75 * tanDir[0] + 0.35 * 0 + 0.25 * radDir[0],
-        0.75 * tanDir[1] + 0.35 * 1 + 0.25 * radDir[1],
-        0.75 * tanDir[2] + 0.35 * 0 + 0.25 * radDir[2],
+        0.75 * tanDir[0] + 0.25 * radDir[0],
+        0.75 * tanDir[1] + 0.35 + 0.25 * radDir[1],
+        0.75 * tanDir[2] + 0.25 * radDir[2],
       ]);
       const aN1 = normalize3(cross3(aAxis, radDir));
       const aN2 = normalize3(cross3(aAxis, aN1));
@@ -1491,7 +1488,6 @@ function buildLilyBouquetElements() {
     };
   }
 
-  // 1. Main Stems
   const stemsSpec = [
     [[0.03, -2.55, 0.02], [0.09, -1.35, 0.06], [0.14, -0.35, 0.04], [0.1, 0.34, 0.1], 0.048, 0.034, 0.0, 1.3, 0.3, 2.0],
     [[-0.06, -2.55, -0.04], [-0.14, -1.25, -0.05], [-0.18, -0.1, -0.02], [-0.14, 0.82, -0.04], 0.046, 0.032, 0.15, 1.5, 0.45, 2.2],
@@ -1504,7 +1500,6 @@ function buildLilyBouquetElements() {
     stemCurves.push(built);
   }
 
-  // 2. Pedicels
   const pedicelsSpec = [
     [[0.12, 0.08, 0.07], [0.19, 0.2, 0.15], [0.24, 0.29, 0.23], [0.27, 0.36, 0.3], 0.03, 0.025, 0.85, 1.9, 1.2, 2.4],
     [[-0.15, 0.52, -0.03], [-0.23, 0.68, 0.04], [-0.29, 0.8, 0.1], [-0.34, 0.9, 0.15], 0.028, 0.024, 1.0, 2.1, 1.35, 2.55],
@@ -1518,7 +1513,6 @@ function buildLilyBouquetElements() {
     );
   }
 
-  // 3. Lanceolate Leaves
   const leavesSpec = [
     [0, 4, 0.45, 0.92, 0.17, 0.35, 0.2, 0.0],
     [0, 7, 2.35, 1.0, 0.18, 0.36, -0.16, 0.12],
@@ -1554,7 +1548,6 @@ function buildLilyBouquetElements() {
     );
   }
 
-  // 4. Three Blooming Oriental Lilies
   const flowersSpec = [
     {
       center: [0.27, 0.36, 0.3],
@@ -1658,7 +1651,6 @@ function buildLilyBouquetElements() {
     );
   }
 
-  // 5. Two Lily Buds
   elements.push(
     makeLilyBud(
       [0.08, 1.6, -0.02],
@@ -1708,26 +1700,51 @@ function LilyBouquetCanvas({ replayKey }) {
     canvas.width = w;
     canvas.height = h;
 
+    // Lily-inspired drifting petals & warm glowing motes
+    const floatingPetals = Array.from({ length: 18 }, (_, i) => ({
+      x: ((i * 53) % 340) + 10,
+      y: ((i * 71) % 420) + 10,
+      vx: ((i % 2 === 0 ? 1 : -1) * (6 + (i % 5) * 2.2)),
+      vy: 12 + (i % 6) * 4.5,
+      size: 3.5 + (i % 4) * 1.4,
+      rot: i * 0.7,
+      vRot: (i % 2 === 0 ? 1 : -1) * 1.6,
+      phase: i * 0.9,
+      isPetal: i % 3 !== 0,
+    }));
+
     const duration = 13.0;
     const t0 = performance.now();
+    let prevNow = t0;
     const lKey = normalize3([-0.42, 0.62, 0.66]);
     const lFill = normalize3([0.65, -0.2, 0.73]);
     const hKey = normalize3([lKey[0], lKey[1], lKey[2] + 1]);
 
     const renderFrame = (now) => {
       if (cancelled) return;
+      const dt = Math.min(0.05, (now - prevNow) / 1000);
+      prevNow = now;
+
       const elapsed = (now - t0) / 1000;
       const t = Math.min(duration, elapsed);
 
-      // Gentle ongoing sway/motion after bloom so flowers stay alive in motion
       const swayPhase = Math.max(0, elapsed - 6.5);
       const liveAzimuthOffset = 0.08 * Math.sin(swayPhase * 1.15);
       const liveElevOffset = 0.02 * Math.cos(swayPhase * 0.9);
 
-      const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, h * 0.72);
-      bgGrad.addColorStop(0, "#1d1a24");
-      bgGrad.addColorStop(1, "#0b0a10");
+      const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.44, 18, w * 0.5, h * 0.5, h * 0.74);
+      bgGrad.addColorStop(0, "#241920");
+      bgGrad.addColorStop(0.55, "#151016");
+      bgGrad.addColorStop(1, "#09070b");
       ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Soft botanical aura glow behind the lily bouquet
+      const aura = ctx.createRadialGradient(w * 0.5, h * 0.48, 8, w * 0.5, h * 0.48, 165);
+      aura.addColorStop(0, "rgba(255, 182, 208, 0.14)");
+      aura.addColorStop(0.6, "rgba(244, 143, 177, 0.05)");
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
       ctx.fillRect(0, 0, w, h);
 
       const pAll = t / duration;
@@ -1764,7 +1781,6 @@ function LilyBouquetCanvas({ replayKey }) {
           ? 0.28 + 0.72 * smootherstep(el.surf_t0, Math.min(duration, el.surf_t1 + 1.6), t)
           : 1.0;
 
-        // Per-element gentle organic breeze movement once grown
         const elemBreeze =
           el.kind === "stem" || el.kind === "leaf"
             ? 0.012 * Math.sin(swayPhase * 1.4 + el.wire_t0)
@@ -1981,6 +1997,63 @@ function LilyBouquetCanvas({ replayKey }) {
         ctx.stroke();
       }
 
+      // Drifting lily petals & warm golden motes (video_1 inspired botanical particles)
+      const fxVis = smoothstep(1.2, 3.0, elapsed);
+      if (fxVis > 0.01) {
+        ctx.save();
+        for (const pt of floatingPetals) {
+          pt.x += (pt.vx + Math.sin(elapsed * 1.4 + pt.phase) * 9) * dt;
+          pt.y += pt.vy * dt;
+          pt.rot += pt.vRot * dt;
+
+          if (pt.y > h + 16) {
+            pt.y = -14;
+            pt.x = ((pt.x + 95) % (w - 20)) + 10;
+          }
+          if (pt.x < -14) pt.x = w + 10;
+          if (pt.x > w + 14) pt.x = -10;
+
+          const twinkle = 0.55 + 0.45 * Math.sin(elapsed * 3.1 + pt.phase);
+          if (pt.isPetal) {
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            ctx.rotate(pt.rot);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, pt.size * 1.15, pt.size * 0.52, 0, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 196, 218, ${(0.55 * twinkle * fxVis).toFixed(3)})`;
+            ctx.fill();
+            ctx.restore();
+          } else {
+            const gRad = pt.size * 1.5;
+            const mg = ctx.createRadialGradient(pt.x, pt.y, 0.4, pt.x, pt.y, gRad);
+            mg.addColorStop(0, `rgba(255, 224, 155, ${(0.88 * twinkle * fxVis).toFixed(3)})`);
+            mg.addColorStop(1, "rgba(255, 180, 120, 0)");
+            ctx.fillStyle = mg;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, gRad, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Subtle botanical specimen header & caption
+      const hudAlpha = smoothstep(0.3, 1.4, elapsed);
+      if (hudAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = hudAlpha * 0.85;
+        ctx.fillStyle = "#f4dce4";
+        ctx.font = "700 10px Georgia, serif";
+        ctx.textAlign = "left";
+        ctx.fillText("LILIUM ORIENTALIS  //  3D BLOOM", 14, 22);
+
+        ctx.fillStyle = "#d8b4c0";
+        ctx.font = "italic 9px Georgia, serif";
+        ctx.textAlign = "right";
+        ctx.fillText("Stems • Leaves • Buds • Petals", w - 14, h - 12);
+        ctx.restore();
+      }
+
       rafId = requestAnimationFrame(renderFrame);
     };
 
@@ -2010,7 +2083,7 @@ function LilyBouquetCanvas({ replayKey }) {
 }
 
 // ==========================================
-// FULL-SCREEN DRONE LIGHT SHOW (SURPRISE 04 WITH AUTO SOUND)
+// FULL-SCREEN DRONE LIGHT SHOW (SURPRISE 04 - UNCHANGED)
 // ==========================================
 function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
   const canvasRef = useRef(null);
