@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 
 const BALLOON_REASONS = [
   {
@@ -7,7 +7,6 @@ const BALLOON_REASONS = [
     color: "#f472a8",
     highlight: "#ffbdd9",
     shadow: "#c44178",
-    accent: "#ffe3ef",
     text: "Your smile has a quiet magic that brightens any room",
   },
   {
@@ -15,7 +14,6 @@ const BALLOON_REASONS = [
     color: "#b79ced",
     highlight: "#e2d6ff",
     shadow: "#8565c7",
-    accent: "#f3eeff",
     text: "You have such a genuine, warm, and thoughtful heart",
   },
   {
@@ -23,7 +21,6 @@ const BALLOON_REASONS = [
     color: "#6ec6c2",
     highlight: "#b3f0ed",
     shadow: "#3e918d",
-    accent: "#e5fbfa",
     text: "Your grace and kindness make you truly unforgettable",
   },
   {
@@ -31,7 +28,6 @@ const BALLOON_REASONS = [
     color: "#ef6fa3",
     highlight: "#ffb6d4",
     shadow: "#bd3e72",
-    accent: "#ffe6f0",
     text: "There is a rare sweetness in the way you care for others",
   },
   {
@@ -39,100 +35,153 @@ const BALLOON_REASONS = [
     color: "#f278a9",
     highlight: "#ffbed8",
     shadow: "#c24577",
-    accent: "#ffe5f0",
     text: "Every moment feels lighter and happier with your energy around",
   },
 ];
 
-function AnimatedButterfly({ color, highlight, shadow, delay = 0, driftX = 0 }) {
+function VideoButterflyFlight({ spawn, videoSrc = "/videos/butterflies.mp4" }) {
+  const canvasRef = useRef(null);
+  const videoRef = useRef(null);
+  const keyCanvasRef = useRef(null);
+
+  useEffect(() => {
+    const vid = document.createElement("video");
+    vid.src = videoSrc;
+    vid.muted = true;
+    vid.loop = true;
+    vid.playsInline = true;
+    vid.crossOrigin = "anonymous";
+    vid.play().catch(() => {});
+    videoRef.current = vid;
+
+    const kCanvas = document.createElement("canvas");
+    kCanvas.width = 180;
+    kCanvas.height = 320;
+    keyCanvasRef.current = kCanvas;
+
+    return () => {
+      vid.pause();
+      vid.removeAttribute("src");
+      vid.load();
+    };
+  }, [videoSrc]);
+
+  useEffect(() => {
+    if (!spawn) return;
+    let rafId;
+    let cancelled = false;
+
+    const canvas = canvasRef.current;
+    const vid = videoRef.current;
+    const kCanvas = keyCanvasRef.current;
+    if (!canvas || !vid || !kCanvas) return;
+
+    const ctx = canvas.getContext("2d");
+    const kCtx = kCanvas.getContext("2d", { willReadFrequently: true });
+    const t0 = performance.now();
+    const duration = 2400;
+
+    const render = (now) => {
+      if (cancelled) return;
+      const elapsed = now - t0;
+      const p = Math.min(1, elapsed / duration);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (vid.readyState >= 2) {
+        const kw = kCanvas.width;
+        const kh = kCanvas.height;
+        kCtx.clearRect(0, 0, kw, kh);
+        kCtx.drawImage(vid, 0, 0, kw, kh);
+
+        const imgData = kCtx.getImageData(0, 0, kw, kh);
+        const data = imgData.data;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+
+          // Remove bright green screen chroma background while keeping turquoise/gold butterflies
+          const greenDominance = g - Math.max(r, b);
+          if (g > 95 && greenDominance > 28) {
+            const softEdge = Math.max(0, Math.min(1, (greenDominance - 28) / 48));
+            data[i + 3] = Math.round(data[i + 3] * (1 - softEdge));
+          }
+        }
+        kCtx.putImageData(imgData, 0, 0);
+
+        const fadeIn = Math.min(1, p / 0.14);
+        const fadeOut = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
+        const alpha = fadeIn * fadeOut;
+
+        // Fly upward and gently drift sideways from the popped balloon
+        const flyY = canvas.height * 0.62 - p * canvas.height * 0.56;
+        const driftX =
+          canvas.width * (0.14 + (spawn.slotIdx / 4) * 0.72) +
+          (spawn.dir || 1) * p * 46 +
+          Math.sin(p * Math.PI * 3) * 10;
+
+        const drawW = 132;
+        const drawH = 220;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(driftX, flyY);
+        ctx.rotate((spawn.dir || 1) * (-0.08 + Math.sin(p * Math.PI * 2) * 0.08));
+        ctx.drawImage(kCanvas, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+        ctx.restore();
+      }
+
+      if (p < 1) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [spawn]);
+
   return (
-    <div
-      className="hb-butterfly-wrap"
-      style={{
-        "--bf-delay": `${delay}s`,
-        "--bf-drift": `${driftX}px`,
-        "--bf-main": color,
-        "--bf-hi": highlight,
-        "--bf-sh": shadow,
-      }}
-    >
-      <div className="hb-bf-tilt">
-        <div className="hb-bf-wing hb-bf-wing-left">
-          <span className="hb-bf-forewing" />
-          <span className="hb-bf-hindwing" />
-          <span className="hb-bf-vein" />
-        </div>
-
-        <div className="hb-bf-body">
-          <span className="hb-bf-antenna hb-bf-ant-l" />
-          <span className="hb-bf-antenna hb-bf-ant-r" />
-          <span className="hb-bf-head" />
-          <span className="hb-bf-thorax" />
-        </div>
-
-        <div className="hb-bf-wing hb-bf-wing-right">
-          <span className="hb-bf-forewing" />
-          <span className="hb-bf-hindwing" />
-          <span className="hb-bf-vein" />
-        </div>
-      </div>
-    </div>
+    <canvas
+      ref={canvasRef}
+      width={560}
+      height={260}
+      className="hb-butterfly-video-canvas"
+      aria-hidden="true"
+    />
   );
 }
 
 export default function HappyBirthday({ onContinue, onNext, onComplete }) {
   const [poppedIds, setPoppedIds] = useState([]);
-  const [butterflies, setButterflies] = useState([]);
+  const [activeFlight, setActiveFlight] = useState(null);
   const [popBursts, setPopBursts] = useState([]);
 
-  const handleBalloonPop = (balloon) => {
+  const handleBalloonPop = useCallback((balloon, idx) => {
     if (poppedIds.includes(balloon.id)) return;
 
-    const updatedPopped = [...poppedIds, balloon.id];
-    setPoppedIds(updatedPopped);
+    setPoppedIds((prev) => [...prev, balloon.id]);
 
-    const baseKey = `${balloon.id}-${Date.now()}`;
-    const spawnedButterflies = [
-      {
-        key: `${baseKey}-a`,
-        id: balloon.id,
-        color: balloon.color,
-        highlight: balloon.highlight,
-        shadow: balloon.shadow,
-        delay: 0,
-        driftX: -54 + (Math.random() - 0.5) * 26,
-        leftPct: 12 + (balloon.id - 1) * 18,
-      },
-      {
-        key: `${baseKey}-b`,
-        id: balloon.id,
-        color: balloon.color,
-        highlight: balloon.highlight,
-        shadow: balloon.shadow,
-        delay: 0.14,
-        driftX: 56 + (Math.random() - 0.5) * 26,
-        leftPct: 16 + (balloon.id - 1) * 18,
-      },
-    ];
+    setActiveFlight({
+      key: `${balloon.id}-${Date.now()}`,
+      slotIdx: idx,
+      dir: idx < 2 ? 1 : idx > 2 ? -1 : 1,
+    });
 
-    setButterflies((prev) => [...prev, ...spawnedButterflies]);
-
-    const burstId = `${baseKey}-burst`;
+    const burstId = `burst-${balloon.id}-${Date.now()}`;
     setPopBursts((prev) => [
       ...prev,
-      { id: burstId, slotIdx: balloon.id - 1, color: balloon.color },
+      { id: burstId, slotIdx: idx, color: balloon.color },
     ]);
-
-    setTimeout(() => {
-      setButterflies((prev) =>
-        prev.filter((b) => !b.key.startsWith(baseKey))
-      );
-    }, 2500);
 
     setTimeout(() => {
       setPopBursts((prev) => prev.filter((p) => p.id !== burstId));
     }, 650);
-  };
+  }, [poppedIds]);
 
   const revealedItems = BALLOON_REASONS.filter((b) => poppedIds.includes(b.id));
   const allPopped = poppedIds.length === BALLOON_REASONS.length;
@@ -214,6 +263,17 @@ export default function HappyBirthday({ onContinue, onNext, onComplete }) {
           gap: clamp(12px, 3.6vw, 34px);
           margin-bottom: 28px;
           z-index: 5;
+        }
+
+        .hb-butterfly-video-canvas {
+          position: absolute;
+          top: -32px;
+          left: 50%;
+          transform: translateX(-50%);
+          width: min(100%, 560px);
+          height: 230px;
+          pointer-events: none;
+          z-index: 25;
         }
 
         .hb-balloon-slot {
@@ -329,208 +389,6 @@ export default function HappyBirthday({ onContinue, onNext, onComplete }) {
           }
         }
 
-        /* Realistic CSS Butterfly */
-        .hb-butterfly-wrap {
-          position: relative;
-          width: 48px;
-          height: 42px;
-          perspective: 220px;
-          filter: drop-shadow(0 6px 10px rgba(45, 22, 34, 0.18));
-          animation: hbButterflyAscend 2.35s cubic-bezier(0.2, 0.82, 0.34, 1) var(--bf-delay, 0s) forwards;
-        }
-
-        .hb-bf-tilt {
-          position: relative;
-          width: 100%;
-          height: 100%;
-          transform-style: preserve-3d;
-          animation: hbButterflyBank 1.1s ease-in-out infinite alternate;
-        }
-
-        .hb-bf-wing {
-          position: absolute;
-          top: 4px;
-          width: 22px;
-          height: 30px;
-          transform-style: preserve-3d;
-        }
-
-        .hb-bf-wing-left {
-          left: 2px;
-          transform-origin: 100% 52%;
-          animation: hbWingFlapLeft 0.19s ease-in-out infinite alternate;
-        }
-
-        .hb-bf-wing-right {
-          right: 2px;
-          transform-origin: 0% 52%;
-          animation: hbWingFlapRight 0.19s ease-in-out infinite alternate;
-        }
-
-        .hb-bf-forewing {
-          position: absolute;
-          top: 0;
-          width: 21px;
-          height: 18px;
-          background:
-            radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.72) 0%, transparent 55%),
-            linear-gradient(145deg, var(--bf-hi) 0%, var(--bf-main) 65%, var(--bf-sh) 100%);
-          border: 0.8px solid rgba(255, 255, 255, 0.55);
-          box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.5);
-        }
-
-        .hb-bf-wing-left .hb-bf-forewing {
-          right: 0;
-          border-radius: 85% 25% 18% 72% / 85% 30% 15% 65%;
-          transform: rotate(-12deg);
-        }
-
-        .hb-bf-wing-right .hb-bf-forewing {
-          left: 0;
-          border-radius: 25% 85% 72% 18% / 30% 85% 65% 15%;
-          transform: rotate(12deg);
-        }
-
-        .hb-bf-hindwing {
-          position: absolute;
-          bottom: 1px;
-          width: 16px;
-          height: 14px;
-          background:
-            radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.45) 0%, transparent 65%),
-            linear-gradient(160deg, var(--bf-main) 0%, var(--bf-sh) 100%);
-          border: 0.7px solid rgba(255, 255, 255, 0.35);
-        }
-
-        .hb-bf-wing-left .hb-bf-hindwing {
-          right: 1px;
-          border-radius: 20% 70% 85% 45% / 20% 60% 85% 55%;
-          transform: rotate(10deg);
-        }
-
-        .hb-bf-wing-right .hb-bf-hindwing {
-          left: 1px;
-          border-radius: 70% 20% 45% 85% / 60% 20% 55% 85%;
-          transform: rotate(-10deg);
-        }
-
-        .hb-bf-vein {
-          position: absolute;
-          top: 5px;
-          width: 12px;
-          height: 14px;
-          border-top: 1px solid rgba(255, 255, 255, 0.55);
-          pointer-events: none;
-        }
-        .hb-bf-wing-left .hb-bf-vein {
-          right: 3px;
-          border-right: 1px solid rgba(255, 255, 255, 0.45);
-          border-top-right-radius: 10px;
-        }
-        .hb-bf-wing-right .hb-bf-vein {
-          left: 3px;
-          border-left: 1px solid rgba(255, 255, 255, 0.45);
-          border-top-left-radius: 10px;
-        }
-
-        .hb-bf-body {
-          position: absolute;
-          left: 50%;
-          top: 9px;
-          width: 4px;
-          height: 20px;
-          transform: translateX(-50%);
-          z-index: 4;
-        }
-
-        .hb-bf-thorax {
-          position: absolute;
-          top: 4px;
-          left: 50%;
-          width: 4px;
-          height: 14px;
-          transform: translateX(-50%);
-          border-radius: 999px;
-          background: linear-gradient(180deg, #4a2838 0%, #26131c 100%);
-        }
-
-        .hb-bf-head {
-          position: absolute;
-          top: 0;
-          left: 50%;
-          width: 4.5px;
-          height: 4.5px;
-          transform: translateX(-50%);
-          border-radius: 50%;
-          background: #26131c;
-        }
-
-        .hb-bf-antenna {
-          position: absolute;
-          top: -6px;
-          width: 6px;
-          height: 7px;
-          border-top: 1px solid #3c1f2d;
-        }
-        .hb-bf-ant-l {
-          right: 2px;
-          border-right: 1px solid #3c1f2d;
-          border-top-right-radius: 6px;
-          transform: rotate(-14deg);
-        }
-        .hb-bf-ant-r {
-          left: 2px;
-          border-left: 1px solid #3c1f2d;
-          border-top-left-radius: 6px;
-          transform: rotate(14deg);
-        }
-
-        @keyframes hbWingFlapLeft {
-          0% {
-            transform: rotateY(8deg) rotateZ(-4deg);
-          }
-          100% {
-            transform: rotateY(68deg) rotateZ(7deg);
-          }
-        }
-
-        @keyframes hbWingFlapRight {
-          0% {
-            transform: rotateY(-8deg) rotateZ(4deg);
-          }
-          100% {
-            transform: rotateY(-68deg) rotateZ(-7deg);
-          }
-        }
-
-        @keyframes hbButterflyBank {
-          0% {
-            transform: rotate(-12deg) scale(0.96);
-          }
-          100% {
-            transform: rotate(14deg) scale(1.04);
-          }
-        }
-
-        @keyframes hbButterflyAscend {
-          0% {
-            opacity: 0;
-            transform: translate3d(0, 14px, 0) scale(0.5);
-          }
-          16% {
-            opacity: 1;
-            transform: translate3d(calc(var(--bf-drift) * 0.22), -24px, 0) scale(0.98);
-          }
-          58% {
-            opacity: 1;
-            transform: translate3d(calc(var(--bf-drift) * 0.72), -94px, 0) scale(1.06);
-          }
-          100% {
-            opacity: 0;
-            transform: translate3d(var(--bf-drift), -175px, 0) scale(0.9);
-          }
-        }
-
         .hb-reasons-grid {
           width: 100%;
           max-width: 740px;
@@ -614,26 +472,12 @@ export default function HappyBirthday({ onContinue, onNext, onComplete }) {
       <p className="hb-subprompt">Tap each balloon to discover why you are loved.</p>
 
       <div className="hb-balloons-stage">
-        {butterflies.map((bf) => (
-          <div
-            key={bf.key}
-            style={{
-              position: "absolute",
-              left: `${bf.leftPct}%`,
-              top: "12px",
-              pointerEvents: "none",
-              zIndex: 30,
-            }}
-          >
-            <AnimatedButterfly
-              color={bf.color}
-              highlight={bf.highlight}
-              shadow={bf.shadow}
-              delay={bf.delay}
-              driftX={bf.driftX}
-            />
-          </div>
-        ))}
+        {activeFlight && (
+          <VideoButterflyFlight
+            key={activeFlight.key}
+            spawn={activeFlight}
+          />
+        )}
 
         {BALLOON_REASONS.map((balloon, idx) => {
           const isPopped = poppedIds.includes(balloon.id);
@@ -652,7 +496,7 @@ export default function HappyBirthday({ onContinue, onNext, onComplete }) {
               <button
                 type="button"
                 aria-label={`Pop balloon ${balloon.id}`}
-                onClick={() => handleBalloonPop(balloon)}
+                onClick={() => handleBalloonPop(balloon, idx)}
                 className={`hb-balloon-btn ${isPopped ? "popped" : ""}`}
                 style={{
                   "--b-col": balloon.color,
