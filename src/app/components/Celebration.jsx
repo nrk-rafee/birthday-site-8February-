@@ -1239,7 +1239,7 @@ function LilyBouquetCanvas({ replayKey }) {
     canvas.height = h;
 
     const elements = buildLilyBouquetData();
-    const duration = 12.5;
+    const bloomDuration = 10.5; // Once bloomed, stays open and gently sways in place without restarting
     const t0 = performance.now();
 
     const LKey = v3Norm([-0.42, 0.62, 0.66]);
@@ -1250,8 +1250,9 @@ function LilyBouquetCanvas({ replayKey }) {
     const renderFrame = (now) => {
       if (cancelled) return;
       const elapsed = (now - t0) / 1000;
-      const t = elapsed % duration;
-      const pAll = t / duration;
+      const t = Math.min(elapsed, bloomDuration);
+      const pAll = t / bloomDuration;
+      const settleTime = Math.max(0, elapsed - bloomDuration);
 
       // Studio botanical backdrop
       const bgGrad = ctx.createRadialGradient(w * 0.52, h * 0.42, 12, w * 0.5, h * 0.5, w * 0.85);
@@ -1261,19 +1262,26 @@ function LilyBouquetCanvas({ replayKey }) {
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // Camera trajectory
-      const azimuth =
+      // Camera trajectory settles cleanly at final pose, then gently sways in place
+      const baseAzimuth =
         -0.32 +
         0.56 * smootherstep(pAll / 0.78) +
         0.22 * Math.sin(Math.max(0, (pAll - 0.72) / 0.28) * Math.PI);
-      const elevation =
+      const baseElevation =
         0.06 +
         0.1 * smootherstep((pAll - 0.1) / 0.55) -
         0.03 * smootherstep((pAll - 0.75) / 0.25);
 
+      const swayAmp = settleTime > 0 ? Math.min(1, settleTime / 1.2) : 0;
+      const azimuth = baseAzimuth + swayAmp * 0.045 * Math.sin(elapsed * 1.15);
+      const elevation = baseElevation + swayAmp * 0.018 * Math.cos(elapsed * 0.9);
+
       const camRot = mulMat3Mat3(rotX3(elevation), rotY3(azimuth));
-      const yTarget = -0.5 * (1 - smootherstep(pAll / 0.32)) + 0.24 * smootherstep((pAll - 0.15) / 0.4);
-      const camTarget = [-0.02, yTarget, 0.08];
+      const yTarget =
+        -0.5 * (1 - smootherstep(pAll / 0.32)) +
+        0.24 * smootherstep((pAll - 0.15) / 0.4) +
+        swayAmp * 0.012 * Math.sin(elapsed * 1.3);
+      const camTarget = [-0.02 + swayAmp * 0.015 * Math.cos(elapsed * 1.05), yTarget, 0.08];
       const camDist = 5.05 - 0.2 * smootherstep((pAll - 0.25) / 0.6);
       const fovScale = 440;
 
@@ -1289,7 +1297,7 @@ function LilyBouquetCanvas({ replayKey }) {
 
       const quads = [];
       const wires = [];
-      const globalWireAlpha = 1 - smootherstep((t - 9.2) / 1.8);
+      const globalWireAlpha = 1 - smootherstep((t - 9.0) / 1.4);
 
       for (let eIdx = 0; eIdx < elements.length; eIdx++) {
         const el = elements[eIdx];
@@ -1309,12 +1317,22 @@ function LilyBouquetCanvas({ replayKey }) {
         for (let i = 0; i < Nu; i++) {
           projGrid[i] = new Array(Nv);
           worldGrid[i] = new Array(Nv);
+          const uFrac = i / Math.max(1, Nu - 1);
+          const gentleBreeze =
+            swayAmp *
+            0.014 *
+            uFrac ** 1.4 *
+            Math.sin(elapsed * 1.6 + eIdx * 0.55 + uFrac * 2.1);
+
           for (let j = 0; j < Nv; j++) {
             const pFull = el.P[i][j];
-            const pPt =
+            let pPt =
               el.PClosed && bloomT < 0.999
                 ? v3Add(v3Scale(el.PClosed[i][j], 1 - bloomT), v3Scale(pFull, bloomT))
                 : pFull;
+            if (gentleBreeze !== 0) {
+              pPt = [pPt[0] + gentleBreeze, pPt[1] + gentleBreeze * 0.35, pPt[2] + gentleBreeze * 0.5];
+            }
             worldGrid[i][j] = pPt;
             projGrid[i][j] = projectPt(pPt);
           }
