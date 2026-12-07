@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 
 const GALLERY_PHOTOS = [
   { src: "/images/pic1.jpg", caption: "Moment 01 • Where the story begins" },
@@ -17,122 +17,72 @@ const GALLERY_PHOTOS = [
 export default function PhotoGallery({ onNext, onComplete, onContinue }) {
   const [isBookOpen, setIsBookOpen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [turnProgress, setTurnProgress] = useState(0); // 0 to 1
-  const [isDragging, setIsDragging] = useState(false);
+  const [turnProgress, setTurnProgress] = useState(0); // 0 -> 1 smooth auto turn
+  const [isTurning, setIsTurning] = useState(false);
   const [hasSeenLastPhoto, setHasSeenLastPhoto] = useState(false);
 
-  const dragStartXRef = useRef(null);
-  const movedDuringDragRef = useRef(false);
-  const bookStageRef = useRef(null);
+  const rafRef = useRef(null);
 
-  const finishTurnToNext = useCallback(() => {
-    setTurnProgress(0);
-    setCurrentIndex((prev) => {
-      const next = Math.min(GALLERY_PHOTOS.length - 1, prev + 1);
-      if (next >= GALLERY_PHOTOS.length - 1) {
-        setHasSeenLastPhoto(true);
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
       }
-      return next;
-    });
+    };
   }, []);
+
+  const triggerAutoPageTurn = useCallback(() => {
+    if (isTurning || currentIndex >= GALLERY_PHOTOS.length - 1) return;
+
+    setIsTurning(true);
+    const startTime = performance.now();
+    const duration = 760; // Smooth page-turn duration in ms
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const rawT = Math.min(1, elapsed / duration);
+      // Smooth cubic ease-in-out for natural paper motion
+      const eased =
+        rawT < 0.5
+          ? 4 * rawT * rawT * rawT
+          : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+
+      setTurnProgress(eased);
+
+      if (rawT < 1) {
+        rafRef.current = requestAnimationFrame(step);
+      } else {
+        setCurrentIndex((prev) => {
+          const nextIdx = Math.min(GALLERY_PHOTOS.length - 1, prev + 1);
+          if (nextIdx >= GALLERY_PHOTOS.length - 1) {
+            setHasSeenLastPhoto(true);
+          }
+          return nextIdx;
+        });
+        setTurnProgress(0);
+        setIsTurning(false);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+  }, [currentIndex, isTurning]);
 
   const handleOpenBook = () => {
     setIsBookOpen(true);
     setCurrentIndex(0);
     setTurnProgress(0);
+    setIsTurning(false);
     if (GALLERY_PHOTOS.length <= 1) {
       setHasSeenLastPhoto(true);
     }
   };
 
-  const animateTurnComplete = useCallback(() => {
-    let start = null;
-    const duration = 360;
-    const initialP = turnProgress;
-
-    const step = (ts) => {
-      if (!start) start = ts;
-      const elapsed = ts - start;
-      const t = Math.min(1, elapsed / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const nextP = initialP + (1 - initialP) * eased;
-      setTurnProgress(nextP);
-
-      if (t < 1) {
-        requestAnimationFrame(step);
-      } else {
-        finishTurnToNext();
-      }
-    };
-
-    requestAnimationFrame(step);
-  }, [turnProgress, finishTurnToNext]);
-
-  const animateTurnCancel = useCallback(() => {
-    let start = null;
-    const duration = 240;
-    const initialP = turnProgress;
-
-    const step = (ts) => {
-      if (!start) start = ts;
-      const elapsed = ts - start;
-      const t = Math.min(1, elapsed / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setTurnProgress(initialP * (1 - eased));
-
-      if (t < 1) {
-        requestAnimationFrame(step);
-      } else {
-        setTurnProgress(0);
-      }
-    };
-
-    requestAnimationFrame(step);
-  }, [turnProgress]);
-
-  const getClientX = (e) => {
-    if (e.touches && e.touches.length > 0) return e.touches[0].clientX;
-    if (e.changedTouches && e.changedTouches.length > 0) return e.changedTouches[0].clientX;
-    return e.clientX;
-  };
-
-  const handlePointerDown = (e) => {
-    if (!isBookOpen) return;
-    if (currentIndex >= GALLERY_PHOTOS.length - 1) return;
-    dragStartXRef.current = getClientX(e);
-    movedDuringDragRef.current = false;
-    setIsDragging(true);
-  };
-
-  const handlePointerMove = (e) => {
-    if (!isDragging || dragStartXRef.current === null) return;
-    const x = getClientX(e);
-    const deltaX = dragStartXRef.current - x;
-    if (Math.abs(deltaX) > 6) {
-      movedDuringDragRef.current = true;
-    }
-    const stageWidth = bookStageRef.current?.clientWidth || 320;
-    const rawProgress = Math.max(0, Math.min(1, deltaX / (stageWidth * 0.65)));
-    setTurnProgress(rawProgress);
-  };
-
-  const handlePointerUp = () => {
-    if (!isDragging) return;
-    setIsDragging(false);
-
-    if (!movedDuringDragRef.current) {
-      dragStartXRef.current = null;
-      if (currentIndex < GALLERY_PHOTOS.length - 1) {
-        animateTurnComplete();
-      }
-      return;
-    }
-
-    dragStartXRef.current = null;
-    if (turnProgress > 0.28) {
-      animateTurnComplete();
+  const handlePageTouchOrClick = () => {
+    if (!isBookOpen || isTurning) return;
+    if (currentIndex < GALLERY_PHOTOS.length - 1) {
+      triggerAutoPageTurn();
     } else {
-      animateTurnCancel();
+      setHasSeenLastPhoto(true);
     }
   };
 
@@ -143,15 +93,17 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
   };
 
   const activePhoto = GALLERY_PHOTOS[currentIndex];
-  const underPhoto =
+  const nextPhoto =
     currentIndex < GALLERY_PHOTOS.length - 1
       ? GALLERY_PHOTOS[currentIndex + 1]
       : null;
 
-  const topPageAngle = -turnProgress * 155;
-  const topPageShiftX = -turnProgress * 28;
-  const topPageOpacity = Math.max(0.18, 1 - turnProgress * 0.72);
-  const underRevealScale = 0.965 + turnProgress * 0.035;
+  // Smooth paper flip angle, bend & next-page reveal
+  const flipAngle = -turnProgress * 168;
+  const pageCurveLift = Math.sin(turnProgress * Math.PI) * 24;
+  const nextPageScale = 0.955 + turnProgress * 0.045;
+  const nextPageBrightness = 0.88 + turnProgress * 0.12;
+  const sheetOpacity = turnProgress > 0.82 ? Math.max(0, 1 - (turnProgress - 0.82) / 0.18) : 1;
 
   return (
     <section className="pg-gallery-root">
@@ -161,11 +113,11 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           min-height: 100dvh;
           width: 100%;
           box-sizing: border-box;
-          padding: 28px 16px 40px;
+          padding: 26px 16px 40px;
           background:
-            radial-gradient(circle at 18% 12%, rgba(255, 214, 224, 0.55) 0%, transparent 45%),
-            radial-gradient(circle at 85% 82%, rgba(250, 224, 195, 0.65) 0%, transparent 50%),
-            linear-gradient(160deg, #fdf7f4 0%, #f7ece6 52%, #efe0d6 100%);
+            radial-gradient(circle at 15% 15%, rgba(255, 212, 224, 0.55) 0%, transparent 45%),
+            radial-gradient(circle at 86% 80%, rgba(248, 222, 192, 0.65) 0%, transparent 50%),
+            linear-gradient(160deg, #fcf6f3 0%, #f5e8e1 55%, #ebd9ce 100%);
           display: flex;
           flex-direction: column;
           align-items: center;
@@ -176,15 +128,15 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           -webkit-user-select: none;
         }
 
-        .pg-ambient-glow {
+        .pg-bg-dots {
           position: fixed;
           inset: 0;
           pointer-events: none;
           background-image:
-            radial-gradient(rgba(180, 110, 125, 0.12) 1px, transparent 1px),
-            radial-gradient(rgba(195, 155, 105, 0.12) 1px, transparent 1px);
-          background-size: 36px 36px;
-          background-position: 0 0, 18px 18px;
+            radial-gradient(rgba(165, 92, 110, 0.12) 1px, transparent 1px),
+            radial-gradient(rgba(180, 140, 95, 0.12) 1px, transparent 1px);
+          background-size: 34px 34px;
+          background-position: 0 0, 17px 17px;
           z-index: 0;
         }
 
@@ -192,7 +144,7 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           position: relative;
           z-index: 2;
           text-align: center;
-          margin-bottom: 20px;
+          margin-bottom: 18px;
           max-width: 520px;
         }
 
@@ -203,29 +155,29 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           font-weight: 700;
           letter-spacing: 0.2em;
           text-transform: uppercase;
-          color: #a44a5c;
+          color: #9e4356;
         }
 
         .pg-title {
           margin: 0 0 6px;
-          font-size: clamp(1.65rem, 4.5vw, 2.3rem);
+          font-size: clamp(1.6rem, 4.5vw, 2.25rem);
           font-weight: 600;
-          color: #3b1c24;
+          color: #381922;
         }
 
         .pg-subtitle {
           margin: 0;
           font-size: clamp(0.86rem, 2.2vw, 0.98rem);
-          color: #6f4e56;
+          color: #6c4a52;
           font-style: italic;
         }
 
-        /* Closed Album Cover */
+        /* Cover Book */
         .pg-cover-btn {
           position: relative;
           z-index: 2;
-          width: min(88vw, 370px);
-          aspect-ratio: 3 / 3.85;
+          width: min(88vw, 365px);
+          aspect-ratio: 3 / 3.9;
           border: none;
           padding: 0;
           background: transparent;
@@ -238,82 +190,83 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           position: relative;
           width: 100%;
           height: 100%;
-          border-radius: 8px 22px 22px 8px;
-          background:
-            linear-gradient(135deg, #6e2336 0%, #4a1523 58%, #330c16 100%);
+          border-radius: 6px 20px 20px 6px;
+          background: linear-gradient(140deg, #6c2235 0%, #491422 58%, #2f0b14 100%);
           box-shadow:
-            0 24px 48px rgba(49, 15, 24, 0.28),
-            inset 10px 0 18px rgba(0, 0, 0, 0.35),
-            inset -2px 0 6px rgba(255, 223, 168, 0.22);
+            0 24px 48px rgba(48, 14, 23, 0.28),
+            inset 10px 0 18px rgba(0, 0, 0, 0.35);
           display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          padding: 28px 24px;
+          padding: 22px 18px 22px 26px;
           box-sizing: border-box;
-          transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+          transition: transform 0.3s ease, box-shadow 0.3s ease;
         }
 
         .pg-cover-btn:hover .pg-cover-card {
-          transform: translateY(-6px) rotateY(-4deg);
-          box-shadow:
-            0 30px 56px rgba(49, 15, 24, 0.34),
-            inset 10px 0 18px rgba(0, 0, 0, 0.35);
+          transform: translateY(-5px);
+          box-shadow: 0 30px 56px rgba(48, 14, 23, 0.34);
         }
 
-        .pg-cover-spine {
+        .pg-cover-rings {
           position: absolute;
-          left: 0;
-          top: 0;
-          bottom: 0;
-          width: 22px;
-          border-radius: 8px 0 0 8px;
-          background: linear-gradient(90deg, rgba(255, 228, 178, 0.22), rgba(0, 0, 0, 0.45));
-          border-right: 1px solid rgba(244, 206, 138, 0.25);
+          left: 7px;
+          top: 14px;
+          bottom: 14px;
+          width: 14px;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          pointer-events: none;
         }
 
-        .pg-cover-frame {
+        .pg-cover-ring {
+          width: 14px;
+          height: 7px;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #d7b26e, #fff0c2, #b68c46);
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+        }
+
+        .pg-cover-inner {
           width: 100%;
           height: 100%;
-          border: 1.5px solid rgba(247, 212, 145, 0.65);
-          border-radius: 6px 16px 16px 6px;
+          border: 1.5px solid rgba(246, 210, 140, 0.65);
+          border-radius: 6px 14px 14px 6px;
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: space-between;
-          padding: 24px 16px;
+          padding: 22px 14px;
           box-sizing: border-box;
-          background: radial-gradient(circle at 50% 35%, rgba(255, 226, 175, 0.08), transparent 70%);
+          background: radial-gradient(circle at 50% 35%, rgba(255, 224, 170, 0.08), transparent 70%);
         }
 
-        .pg-cover-tag {
+        .pg-cover-badge {
           font-family: system-ui, -apple-system, sans-serif;
           font-size: 0.68rem;
-          letter-spacing: 0.22em;
+          letter-spacing: 0.2em;
           text-transform: uppercase;
-          color: #f4cf87;
+          color: #f3ce86;
         }
 
-        .pg-cover-main {
+        .pg-cover-center {
           text-align: center;
         }
 
-        .pg-cover-emblem {
-          font-size: 2.2rem;
+        .pg-cover-icon {
+          font-size: 2.1rem;
           display: block;
           margin-bottom: 10px;
-          filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
         }
 
-        .pg-cover-heading {
+        .pg-cover-h3 {
           margin: 0 0 10px;
-          font-size: clamp(1.5rem, 4.6vw, 2rem);
+          font-size: clamp(1.48rem, 4.5vw, 1.95rem);
           line-height: 1.2;
           color: #fff6e5;
           font-weight: 600;
         }
 
-        .pg-cover-teaser {
+        .pg-cover-p {
           margin: 0;
           font-size: 0.9rem;
           line-height: 1.5;
@@ -321,102 +274,105 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           font-style: italic;
         }
 
-        .pg-cover-cta {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
+        .pg-cover-pill {
           padding: 9px 18px;
           border-radius: 999px;
-          background: rgba(247, 212, 145, 0.16);
-          border: 1px solid rgba(247, 212, 145, 0.55);
+          background: rgba(246, 210, 140, 0.16);
+          border: 1px solid rgba(246, 210, 140, 0.55);
           color: #ffebc2;
           font-family: system-ui, -apple-system, sans-serif;
           font-size: 0.78rem;
           font-weight: 700;
-          letter-spacing: 0.05em;
+          letter-spacing: 0.04em;
         }
 
-        /* Open Album Stage */
-        .pg-book-shell {
+        /* Scrapbook Stage */
+        .pg-book-container {
           position: relative;
           z-index: 2;
-          width: min(92vw, 410px);
+          width: min(92vw, 405px);
           display: flex;
           flex-direction: column;
           align-items: center;
         }
 
-        .pg-page-counter {
+        .pg-counter-pill {
           font-family: system-ui, -apple-system, sans-serif;
           font-size: 0.76rem;
           font-weight: 700;
           letter-spacing: 0.08em;
-          color: #7c3a49;
-          background: rgba(255, 255, 255, 0.78);
-          border: 1px solid rgba(164, 74, 92, 0.22);
+          color: #793646;
+          background: rgba(255, 255, 255, 0.82);
+          border: 1px solid rgba(158, 67, 86, 0.22);
           padding: 4px 14px;
           border-radius: 999px;
           margin-bottom: 12px;
         }
 
-        .pg-book-stage {
+        .pg-scrapbook-stage {
           position: relative;
           width: 100%;
-          aspect-ratio: 4 / 4.75;
-          border-radius: 10px 20px 20px 10px;
-          background: #fffaf6;
-          padding: 12px 12px 12px 18px;
+          aspect-ratio: 4 / 4.8;
+          border-radius: 8px 18px 18px 8px;
+          background: #fff9f4;
+          padding: 12px 12px 12px 24px;
           box-sizing: border-box;
           box-shadow:
-            0 22px 46px rgba(58, 23, 33, 0.22),
-            0 4px 12px rgba(58, 23, 33, 0.12),
-            inset 12px 0 16px -10px rgba(72, 34, 44, 0.28);
-          border: 1px solid rgba(185, 138, 122, 0.35);
-          perspective: 1800px;
+            0 24px 48px rgba(56, 21, 31, 0.22),
+            0 4px 12px rgba(56, 21, 31, 0.12);
+          border: 1px solid rgba(180, 134, 118, 0.35);
+          perspective: 1700px;
           overflow: hidden;
-          touch-action: pan-y;
           cursor: pointer;
+          -webkit-tap-highlight-color: transparent;
         }
 
-        .pg-book-binding {
+        .pg-spiral-spine {
           position: absolute;
           left: 0;
           top: 0;
           bottom: 0;
-          width: 14px;
-          background: linear-gradient(
-            90deg,
-            rgba(74, 24, 37, 0.32) 0%,
-            rgba(255, 255, 255, 0.45) 55%,
-            rgba(74, 24, 37, 0.16) 100%
-          );
+          width: 18px;
+          background: linear-gradient(90deg, rgba(70, 22, 35, 0.24), rgba(255, 255, 255, 0.5), rgba(70, 22, 35, 0.12));
+          display: flex;
+          flex-direction: column;
+          justify-content: space-evenly;
+          align-items: center;
+          padding: 10px 0;
           z-index: 30;
           pointer-events: none;
         }
 
-        .pg-page-layer {
-          position: absolute;
-          inset: 12px 12px 12px 18px;
-          border-radius: 6px 14px 14px 6px;
-          overflow: hidden;
-          background: #f9f2ec;
-          box-shadow: 0 6px 18px rgba(35, 15, 20, 0.12);
+        .pg-spiral-coil {
+          width: 14px;
+          height: 5px;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #8e8682, #f7f4f2, #6e6662);
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
         }
 
-        .pg-under-page {
+        .pg-sheet {
+          position: absolute;
+          inset: 12px 12px 12px 24px;
+          border-radius: 4px 14px 14px 4px;
+          overflow: hidden;
+          background: #fdf8f4;
+          box-shadow: 0 8px 20px rgba(32, 14, 19, 0.14);
+        }
+
+        .pg-sheet-under {
           z-index: 1;
           transform-origin: center center;
-          transition: transform 0.05s linear;
         }
 
-        .pg-top-page {
+        .pg-sheet-top {
           z-index: 10;
           transform-origin: left center;
           backface-visibility: hidden;
           -webkit-backface-visibility: hidden;
         }
 
-        .pg-page-img {
+        .pg-sheet-img {
           width: 100%;
           height: 100%;
           object-fit: cover;
@@ -424,34 +380,31 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           pointer-events: none;
         }
 
-        .pg-crease-shadow {
+        .pg-page-curl-shade {
           position: absolute;
-          top: 0;
-          bottom: 0;
-          left: 0;
-          width: 44px;
+          inset: 0;
           background: linear-gradient(
             90deg,
-            rgba(20, 8, 12, 0.36) 0%,
-            rgba(20, 8, 12, 0.08) 55%,
-            transparent 100%
+            rgba(22, 8, 12, 0.34) 0%,
+            rgba(255, 255, 255, 0.16) 45%,
+            rgba(22, 8, 12, 0.22) 100%
           );
           pointer-events: none;
         }
 
-        .pg-caption-bar {
+        .pg-caption-text {
           margin-top: 12px;
           min-height: 24px;
           text-align: center;
           font-size: 0.92rem;
-          color: #4c2630;
+          color: #4b252f;
           font-style: italic;
         }
 
-        .pg-next-wrap {
+        .pg-next-action {
           margin-top: 18px;
           z-index: 5;
-          animation: pgFadeUp 0.4s ease-out forwards;
+          animation: pgRiseIn 0.4s ease-out forwards;
         }
 
         .pg-next-btn {
@@ -474,7 +427,7 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           box-shadow: 0 14px 28px rgba(128, 15, 47, 0.36);
         }
 
-        @keyframes pgFadeUp {
+        @keyframes pgRiseIn {
           from {
             opacity: 0;
             transform: translateY(10px);
@@ -486,17 +439,17 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
         }
       `}</style>
 
-      <div className="pg-ambient-glow" aria-hidden="true" />
+      <div className="pg-bg-dots" aria-hidden="true" />
 
       <div className="pg-header">
-        <p className="pg-kicker">MEMORY KEEPSAKE</p>
+        <p className="pg-kicker">MEMORY SCRAPBOOK</p>
         <h2 className="pg-title">Sweet Moments Captured</h2>
         <p className="pg-subtitle">
           {!isBookOpen
-            ? "A little book holds the sweetest frames waiting just for you..."
+            ? "A little scrapbook holds sweet memories waiting just for you..."
             : currentIndex < GALLERY_PHOTOS.length - 1
-            ? "Tap or swipe the page gently to turn to the next moment"
-            : "Every captured moment revealed ✨"}
+            ? "Touch the page to turn smoothly to the next memory"
+            : "Every sweet moment revealed ✨"}
         </p>
       </div>
 
@@ -505,92 +458,106 @@ export default function PhotoGallery({ onNext, onComplete, onContinue }) {
           type="button"
           className="pg-cover-btn"
           onClick={handleOpenBook}
-          aria-label="Open Sweet Moments Captured album"
+          aria-label="Open Sweet Moments Captured scrapbook"
         >
           <div className="pg-cover-card">
-            <div className="pg-cover-spine" />
-            <div className="pg-cover-frame">
-              <span className="pg-cover-tag">PRIVATE ALBUM • 10 MOMENTS</span>
+            <div className="pg-cover-rings" aria-hidden="true">
+              {Array.from({ length: 10 }).map((_, i) => (
+                <span key={i} className="pg-cover-ring" />
+              ))}
+            </div>
 
-              <div className="pg-cover-main">
-                <span className="pg-cover-emblem">📖✨</span>
-                <h3 className="pg-cover-heading">Sweet Moments Captured</h3>
-                <p className="pg-cover-teaser">
-                  Something special is tucked inside every page — tap to open and see what unfolds...
+            <div className="pg-cover-inner">
+              <span className="pg-cover-badge">10 SWEET MEMORIES</span>
+
+              <div className="pg-cover-center">
+                <span className="pg-cover-icon">📖✨</span>
+                <h3 className="pg-cover-h3">Sweet Moments Captured</h3>
+                <p className="pg-cover-p">
+                  Something special is tucked inside every page — tap once and watch each moment unfold...
                 </p>
               </div>
 
-              <span className="pg-cover-cta">Touch to Open Album →</span>
+              <span className="pg-cover-pill">Touch to Open →</span>
             </div>
           </div>
         </button>
       ) : (
-        <div className="pg-book-shell">
-          <div className="pg-page-counter">
+        <div className="pg-book-container">
+          <div className="pg-counter-pill">
             Page {currentIndex + 1} of {GALLERY_PHOTOS.length}
           </div>
 
           <div
-            ref={bookStageRef}
-            className="pg-book-stage"
-            onMouseDown={handlePointerDown}
-            onMouseMove={handlePointerMove}
-            onMouseUp={handlePointerUp}
-            onMouseLeave={handlePointerUp}
-            onTouchStart={handlePointerDown}
-            onTouchMove={handlePointerMove}
-            onTouchEnd={handlePointerUp}
+            className="pg-scrapbook-stage"
+            onClick={handlePageTouchOrClick}
+            role="button"
+            tabIndex={0}
+            aria-label="Touch to turn page"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handlePageTouchOrClick();
+              }
+            }}
           >
-            <div className="pg-book-binding" />
+            <div className="pg-spiral-spine" aria-hidden="true">
+              {Array.from({ length: 12 }).map((_, i) => (
+                <span key={i} className="pg-spiral-coil" />
+              ))}
+            </div>
 
-            {/* Under page revealed smoothly as top page turns */}
-            {underPhoto && (
+            {/* Next photo revealed smoothly underneath as top page turns */}
+            {nextPhoto && (
               <div
-                className="pg-page-layer pg-under-page"
+                className="pg-sheet pg-sheet-under"
                 style={{
-                  transform: `scale(${underRevealScale})`,
+                  transform: `scale(${nextPageScale})`,
+                  filter: `brightness(${nextPageBrightness})`,
                 }}
               >
                 <img
-                  src={underPhoto.src}
-                  alt={underPhoto.caption}
-                  className="pg-page-img"
+                  src={nextPhoto.src}
+                  alt={nextPhoto.caption}
+                  className="pg-sheet-img"
                   draggable={false}
                 />
               </div>
             )}
 
-            {/* Top turning page */}
+            {/* Current top page auto-turning smoothly on touch */}
             {activePhoto && (
               <div
-                className="pg-page-layer pg-top-page"
+                className="pg-sheet pg-sheet-top"
                 style={{
-                  transform: `translateX(${topPageShiftX}px) rotateY(${topPageAngle}deg)`,
-                  opacity: topPageOpacity,
+                  opacity: sheetOpacity,
+                  transform: `translateY(${-pageCurveLift}px) rotateY(${flipAngle}deg)`,
                 }}
               >
                 <img
                   src={activePhoto.src}
                   alt={activePhoto.caption}
-                  className="pg-page-img"
+                  className="pg-sheet-img"
                   draggable={false}
                 />
-                <div
-                  className="pg-crease-shadow"
-                  style={{ opacity: Math.min(1, turnProgress * 1.4) }}
-                />
+                {turnProgress > 0 && (
+                  <div
+                    className="pg-page-curl-shade"
+                    style={{ opacity: Math.min(1, Math.sin(turnProgress * Math.PI) * 1.15) }}
+                  />
+                )}
               </div>
             )}
           </div>
 
-          <div className="pg-caption-bar">
-            {turnProgress > 0.5 && underPhoto
-              ? underPhoto.caption
+          <div className="pg-caption-text">
+            {turnProgress > 0.55 && nextPhoto
+              ? nextPhoto.caption
               : activePhoto?.caption}
           </div>
 
           {hasSeenLastPhoto && (
-            <div className="pg-next-wrap">
+            <div className="pg-next-action">
               <button
                 type="button"
                 className="pg-next-btn"
