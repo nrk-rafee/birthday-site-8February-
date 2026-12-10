@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Celebration from "./components/Celebration";
 import HappyBirthday from "./components/HappyBirthday";
 import PhotoGallery from "./components/PhotoGallery";
+import PuzzleGame from "./components/PuzzleGame";
 import Letter from "./components/Letter";
 
 const PLANE_IMAGE = "/images/Screenshot_20261201-154231~2.jpg";
@@ -597,7 +598,7 @@ export default function BirthdayApp() {
     };
   }, []);
 
-  // EXISTING WEBSITE PAGES - UNCHANGED
+  // WEBSITE PAGES FLOW: Celebration -> HappyBirthday -> PhotoGallery -> PuzzleGame -> Letter
 
   const screens = [
     <Celebration
@@ -615,7 +616,16 @@ export default function BirthdayApp() {
       onNext={() => setCurrentScreen(3)}
     />,
 
-    <Letter key="letter" />,
+    <PuzzleGame
+      key="puzzle"
+      onOpenLetter={() => setCurrentScreen(4)}
+      onNext={() => setCurrentScreen(4)}
+    />,
+
+    <Letter
+      key="letter"
+      onBack={() => setCurrentScreen(3)}
+    />,
   ];
 
   const isWindowPhase = phase !== "main";
