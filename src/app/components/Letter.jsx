@@ -767,8 +767,8 @@ export default function Letter({ onContinue, onNext, onComplete }) {
               <TypewriterParagraphs key="page-2" lines={PAGE_2_LINES} speed={24} />
 
               <div className="ltr-sign-box">
-                <p className="ltr-sign-main">I love you, Cutie.</p>
-                <p className="ltr-sign-sub">Always &amp; forever</p>
+                <p className="ltr-sign-main">Many Many Happy Returns of the Day, Cutie! 💗</p>
+                <p className="ltr-sign-sub">Forever My Favourite, No Matter What. ♡ </p>
               </div>
 
               <div className="ltr-nav-row">
