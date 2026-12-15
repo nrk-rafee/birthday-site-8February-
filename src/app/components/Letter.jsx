@@ -1,35 +1,91 @@
 "use client";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 
-const PAGE_1_PARAGRAPHS = [
-  "আজকের দিনটা একটা সুন্দর মনে করিয়ে দেওয়ার দিন যে তোমাকে আমার জীবনে পেয়ে আমি কতটা ভাগ্যবান।",
-  "তুমি শুধু নিজের মতো করে থেকেই চারপাশে এত আনন্দ, উষ্ণতা আর ইতিবাচকতা ছড়িয়ে দাও।",
-  "সময়ের সাথে সাথে কত সুন্দর স্মৃতি আর ছোট্ট ছোট্ট মুহূর্ত আমার মনে আলাদা জায়গা করে নিয়েছে।",
-  "জীবন আমাদের যেখানেই নিয়ে যাক না কেন, আমি সবসময় সেই মুহূর্তগুলো আগলে রাখব এবং কৃতজ্ঞ থাকব।",
+const PAGE_1_LINES = [
+  "Today is a beautiful reminder of how lucky I am to have someone as amazing as you in my life.",
+  "You bring so much happiness, warmth, and positivity just by being yourself.",
+  "Over time, so many wonderful memories and little moments have found a special place in my heart.",
+  "No matter where life takes us, I will always cherish those moments and be grateful for",
 ];
 
-const PAGE_2_PARAGRAPHS = [
-  "আমি চাই তোমার আজকের দিনটা ভালোবাসা, হাসি, আনন্দ আর তোমাকে হাসায় এমন সবকিছু দিয়ে ভরে উঠুক।",
-  "শুভ জন্মদিন, কিউটিপাই। তুমি আমার কাছে সত্যিই ভীষণ স্পেশাল। ❤️",
+const PAGE_2_LINES = [
+  "I hope your day is filled with love, laughter, happiness, and everything that makes you smile.",
+  "Happy Birthday, Cutiepie. You are truly special to me. ❤️",
 ];
+
+function TypewriterParagraphs({ lines, speed = 24, startDelay = 120 }) {
+  const [typedCount, setTypedCount] = useState(0);
+  const fullText = lines.join("\n");
+
+  useEffect(() => {
+    setTypedCount(0);
+    let intervalId = null;
+
+    const timeoutId = setTimeout(() => {
+      intervalId = setInterval(() => {
+        setTypedCount((prev) => {
+          if (prev >= fullText.length) {
+            clearInterval(intervalId);
+            return prev;
+          }
+          return prev + 1;
+        });
+      }, speed);
+    }, startDelay);
+
+    return () => {
+      clearTimeout(timeoutId);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [fullText, speed, startDelay]);
+
+  const visibleSlice = fullText.slice(0, typedCount);
+  const visibleLines = visibleSlice.split("\n");
+  const isTyping = typedCount < fullText.length;
+
+  return (
+    <div className="ltr-typewriter-body">
+      {lines.map((originalLine, idx) => {
+        const currentText = visibleLines[idx] ?? "";
+        const isActiveLine =
+          isTyping &&
+          (idx === visibleLines.length - 1 ||
+            (idx < lines.length - 1 &&
+              visibleLines[idx + 1] === undefined &&
+              currentText.length > 0));
+
+        if (!currentText && idx > visibleLines.length - 1) {
+          return <p key={idx} className="ltr-line-placeholder" aria-hidden="true" />;
+        }
+
+        return (
+          <p key={idx}>
+            {currentText}
+            {isActiveLine && <span className="ltr-caret">|</span>}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function Letter({ onContinue, onNext, onComplete }) {
   // "archery" -> "mail" -> "letter"
   const [stage, setStage] = useState("archery");
-  const [letterPage, setLetterPage] = useState(1); // 1 or 2
+  const [letterPage, setLetterPage] = useState(1);
 
-  // Bow pull & arrow flight state
+  // Bow pull & true aimed arrow flight state
   const [pullRatio, setPullRatio] = useState(0); // 0..1
+  const [aimAngleDeg, setAimAngleDeg] = useState(-34);
   const [isPulling, setIsPulling] = useState(false);
   const [arrowFlight, setArrowFlight] = useState(null);
   const [balloonPopped, setBalloonPopped] = useState(false);
   const [attemptMsg, setAttemptMsg] = useState(
-    "তীর টেনে ছেড়ে দিয়ে বেলুনে লাগাও ♡"
+    "Pull & release to aim at the balloon ♡"
   );
 
   const stageRef = useRef(null);
   const flightRafRef = useRef(null);
-  const balloonCenterRef = useRef({ x: 0.72, y: 0.42 });
 
   useEffect(() => {
     return () => {
@@ -37,43 +93,45 @@ export default function Letter({ onContinue, onNext, onComplete }) {
     };
   }, []);
 
-  const launchArrow = useCallback(
-    (power) => {
+  const launchAimedArrow = useCallback(
+    (power, angleDeg) => {
       if (arrowFlight || balloonPopped) return;
 
-      const clampedPower = Math.max(0.25, Math.min(1, power));
       const box = stageRef.current?.getBoundingClientRect();
       const w = box?.width || 390;
       const h = box?.height || 680;
 
-      // Aim slightly upward-right toward the balloon
-      const aimOffset = (clampedPower - 0.62) * 0.28;
-      const startX = w * 0.23;
-      const startY = h * 0.73;
-      const vx = w * (0.72 + clampedPower * 0.35);
-      const vy = -h * (0.48 + clampedPower * 0.34);
-      const gravity = h * 0.78;
+      // Anchor matches the lower-left marked bow position
+      const startX = w * 0.21;
+      const startY = h * 0.77;
 
-      const bx = w * balloonCenterRef.current.x;
-      const by = h * balloonCenterRef.current.y;
-      const hitRadius = Math.min(w, h) * 0.145;
+      // True direction from aimAngleDeg (negative angle points upward-right)
+      const rad = (angleDeg * Math.PI) / 180;
+      const speed = Math.min(w, h) * (1.05 + power * 0.68);
+      const vx = Math.cos(rad) * speed;
+      const vy = Math.sin(rad) * speed;
+      const gravity = h * 0.42;
+
+      // Balloon target box (matches rendered position at left: 72%, top: 43%)
+      const bx = w * 0.72;
+      const by = h * 0.43;
+      const hitRadius = Math.min(w, h) * 0.085;
 
       const tStart = performance.now();
-      let didHit = false;
 
       const tick = (now) => {
         const dt = (now - tStart) / 1000;
         const x = startX + vx * dt;
-        const y = startY + vy * dt + 0.5 * gravity * dt * dt + aimOffset * h * dt * 0.4;
+        const y = startY + vy * dt + 0.5 * gravity * dt * dt;
         const curVx = vx;
         const curVy = vy + gravity * dt;
-        const angleDeg = (Math.atan2(curVy, curVx) * 180) / Math.PI;
+        const currentAngle = (Math.atan2(curVy, curVx) * 180) / Math.PI;
 
+        // Check actual collision with the balloon center
         const dist = Math.hypot(x - bx, y - by);
-        if (!didHit && dist <= hitRadius) {
-          didHit = true;
+        if (dist <= hitRadius) {
           setBalloonPopped(true);
-          setAttemptMsg("দারুণ! বেলুনে তীর লেগেছে ♡");
+          setAttemptMsg("Direct hit! ♡");
           setArrowFlight(null);
           setTimeout(() => {
             setStage("mail");
@@ -81,31 +139,42 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           return;
         }
 
-        if (x > w + 60 || y > h + 60 || y < -90 || dt > 1.8) {
+        // Missed or left screen bounds -> reset arrow for another try
+        if (x > w + 70 || x < -70 || y > h + 70 || y < -90 || dt > 1.8) {
           setArrowFlight(null);
           setPullRatio(0);
-          setAttemptMsg("আবার চেষ্টা করো! তীর টেনে বেলুনে লাগাও 🎯");
+          setAttemptMsg("Missed! Aim at the balloon and try again ♡");
           return;
         }
 
-        setArrowFlight({ x, y, angleDeg });
+        setArrowFlight({ x, y, angleDeg: currentAngle });
         flightRafRef.current = requestAnimationFrame(tick);
       };
 
       setPullRatio(0);
-      setArrowFlight({ x: startX, y: startY, angleDeg: -38 });
+      setArrowFlight({ x: startX, y: startY, angleDeg });
       flightRafRef.current = requestAnimationFrame(tick);
     },
     [arrowFlight, balloonPopped]
   );
 
-  const updatePullFromPointer = (clientX, clientY) => {
+  const updateAimFromPointer = (clientX, clientY) => {
     const box = stageRef.current?.getBoundingClientRect();
     if (!box) return;
-    const anchorX = box.left + box.width * 0.22;
-    const anchorY = box.top + box.height * 0.74;
-    const dist = Math.hypot(anchorX - clientX, clientY - anchorY);
-    const ratio = Math.max(0.15, Math.min(1, dist / 130));
+    const anchorX = box.left + box.width * 0.21;
+    const anchorY = box.top + box.height * 0.77;
+
+    // Pulling back from anchor gives forward aim vector (anchor - pointer)
+    const dx = anchorX - clientX;
+    const dy = anchorY - clientY;
+    const pullDist = Math.hypot(dx, dy);
+
+    if (pullDist > 6) {
+      const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      setAimAngleDeg(deg);
+    }
+
+    const ratio = Math.max(0.2, Math.min(1, pullDist / 120));
     setPullRatio(ratio);
   };
 
@@ -119,14 +188,14 @@ export default function Letter({ onContinue, onNext, onComplete }) {
 
   const handleBowPointerMove = (e) => {
     if (!isPulling) return;
-    updatePullFromPointer(e.clientX, e.clientY);
+    updateAimFromPointer(e.clientX, e.clientY);
   };
 
   const handleBowPointerUp = () => {
     if (!isPulling) return;
     setIsPulling(false);
-    const releasePower = Math.max(0.45, pullRatio);
-    launchArrow(releasePower);
+    const power = Math.max(0.42, pullRatio);
+    launchAimedArrow(power, aimAngleDeg);
   };
 
   const handleContinueAction = () => {
@@ -135,20 +204,20 @@ export default function Letter({ onContinue, onNext, onComplete }) {
     if (typeof onComplete === "function") return onComplete();
   };
 
-  const pullBackPx = pullRatio * 34;
-  const bowBendPx = pullRatio * 10;
+  const pullBackPx = pullRatio * 28;
+  const bowBendPx = pullRatio * 9;
 
   return (
     <section className="ltr-stage-root" ref={stageRef}>
       <style>{`
-        @import url("https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600&display=swap");
+        @import url("https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Patrick+Hand&display=swap");
 
         .ltr-stage-root {
           position: relative;
           min-height: 100dvh;
           width: 100%;
           box-sizing: border-box;
-          padding: 24px 16px 40px;
+          padding: 20px 16px 36px;
           background:
             radial-gradient(circle at 22% 14%, rgba(255, 224, 236, 0.85) 0%, transparent 45%),
             radial-gradient(circle at 82% 86%, rgba(252, 212, 228, 0.8) 0%, transparent 48%),
@@ -162,7 +231,7 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           -webkit-user-select: none;
         }
 
-        /* Top bunting flags */
+        /* Top-left bunting flags */
         .ltr-bunting {
           position: fixed;
           top: -4px;
@@ -182,7 +251,7 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           opacity: 0.78;
         }
 
-        /* Bottom soft cloud border */
+        /* Bottom soft cloud floor */
         .ltr-cloud-floor {
           position: fixed;
           left: -10%;
@@ -190,59 +259,56 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           bottom: -18px;
           height: 76px;
           background:
-            radial-gradient(circle at 12% 65%, rgba(255, 255, 255, 0.9) 28px, transparent 30px),
+            radial-gradient(circle at 12% 65%, rgba(255, 255, 255, 0.92) 28px, transparent 30px),
             radial-gradient(circle at 30% 55%, rgba(255, 224, 236, 0.92) 34px, transparent 36px),
-            radial-gradient(circle at 52% 68%, rgba(255, 255, 255, 0.9) 32px, transparent 34px),
+            radial-gradient(circle at 52% 68%, rgba(255, 255, 255, 0.92) 32px, transparent 34px),
             radial-gradient(circle at 74% 58%, rgba(255, 224, 236, 0.92) 36px, transparent 38px),
-            radial-gradient(circle at 90% 66%, rgba(255, 255, 255, 0.9) 28px, transparent 30px);
+            radial-gradient(circle at 90% 66%, rgba(255, 255, 255, 0.92) 28px, transparent 30px);
           pointer-events: none;
           z-index: 1;
         }
 
-        /* Archery & Balloon Stage */
         .ltr-archery-wrap {
           position: relative;
           z-index: 4;
           width: 100%;
           max-width: 460px;
-          height: min(76dvh, 660px);
-          min-height: 440px;
+          height: min(78dvh, 680px);
+          min-height: 460px;
         }
 
         .ltr-top-note {
           position: relative;
           z-index: 5;
           text-align: center;
-          padding-top: 8px;
+          padding-top: 6px;
         }
 
         .ltr-small-tag {
           margin: 0 0 6px;
-          font-family: "Hind Siliguri", sans-serif;
-          font-size: 0.78rem;
-          font-weight: 600;
+          font-family: "Georgia", serif;
+          font-size: 0.76rem;
           letter-spacing: 0.08em;
           color: #b44672;
         }
 
         .ltr-attempt-banner {
           display: inline-block;
-          padding: 7px 16px;
+          padding: 6px 16px;
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.85);
-          border: 1px solid rgba(226, 78, 134, 0.28);
+          background: rgba(255, 255, 255, 0.88);
+          border: 1px solid rgba(226, 78, 134, 0.25);
           color: #5a2238;
-          font-family: "Anek Bangla", "Hind Siliguri", sans-serif;
-          font-size: 0.9rem;
-          font-weight: 600;
-          box-shadow: 0 6px 18px rgba(176, 56, 102, 0.12);
+          font-family: "Georgia", serif;
+          font-size: 0.85rem;
+          box-shadow: 0 6px 18px rgba(176, 56, 102, 0.1);
         }
 
-        /* Balloon target on upper-right */
+        /* Balloon target on right side */
         .ltr-balloon-target {
           position: absolute;
           left: 72%;
-          top: 42%;
+          top: 43%;
           transform: translate(-50%, -50%);
           display: flex;
           flex-direction: column;
@@ -251,47 +317,47 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           animation: ltrBalloonFloat 2.8s ease-in-out infinite;
         }
 
-        .ltr-balloon-heart-body {
-          width: 78px;
-          height: 74px;
-          border-radius: 50% 50% 46% 46% / 55% 55% 42% 42%;
+        .ltr-balloon-orb {
+          width: 76px;
+          height: 76px;
+          border-radius: 50%;
           background: radial-gradient(circle at 30% 28%, #ff9ec4 0%, #ff3d85 58%, #c9185b 100%);
           box-shadow:
-            0 14px 28px rgba(214, 34, 102, 0.32),
-            inset -6px -8px 14px rgba(110, 8, 46, 0.25),
+            0 14px 28px rgba(214, 34, 102, 0.28),
+            inset -6px -8px 14px rgba(110, 8, 46, 0.22),
             inset 5px 5px 10px rgba(255, 255, 255, 0.55);
           display: flex;
           align-items: center;
           justify-content: center;
           color: #ffffff;
-          font-size: 1.65rem;
+          font-size: 1.55rem;
         }
 
         .ltr-balloon-tail {
           width: 1.5px;
-          height: 68px;
-          background: rgba(168, 56, 98, 0.45);
+          height: 82px;
+          background: rgba(168, 56, 98, 0.4);
           margin-top: 2px;
         }
 
         .ltr-pop-flash {
           position: absolute;
           left: 72%;
-          top: 42%;
+          top: 43%;
           width: 120px;
           height: 120px;
           margin-left: -60px;
           margin-top: -60px;
           border-radius: 50%;
           border: 4px solid #ff3d85;
-          animation: ltrPopBurst 0.55s ease-out forwards;
+          animation: ltrPopBurst 0.52s ease-out forwards;
           pointer-events: none;
           z-index: 8;
         }
 
         @keyframes ltrBalloonFloat {
-          0%, 100% { transform: translate(-50%, -50%) translateY(0px) rotate(-2.5deg); }
-          50% { transform: translate(-50%, -50%) translateY(-10px) rotate(2.5deg); }
+          0%, 100% { transform: translate(-50%, -50%) translateY(0px) rotate(-2deg); }
+          50% { transform: translate(-50%, -50%) translateY(-9px) rotate(2deg); }
         }
 
         @keyframes ltrPopBurst {
@@ -299,14 +365,14 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           100% { transform: scale(1.65); opacity: 0; }
         }
 
-        /* Interactive Bow & Arrow on lower-left */
+        /* Bow positioned in the lower-left marked area */
         .ltr-bow-launcher {
           position: absolute;
-          left: 23%;
-          top: 73%;
+          left: 21%;
+          top: 77%;
           transform: translate(-50%, -50%);
-          width: 130px;
-          height: 130px;
+          width: 124px;
+          height: 124px;
           border: none;
           background: transparent;
           padding: 0;
@@ -337,8 +403,8 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           z-index: 5;
           width: min(92vw, 370px);
           border-radius: 28px;
-          background: rgba(255, 255, 255, 0.94);
-          border: 1.5px solid rgba(255, 194, 218, 0.7);
+          background: rgba(255, 255, 255, 0.95);
+          border: 1.5px solid rgba(255, 194, 218, 0.75);
           box-shadow:
             0 20px 44px rgba(176, 56, 102, 0.14),
             0 4px 14px rgba(176, 56, 102, 0.08);
@@ -397,7 +463,7 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           50% { transform: scale(1.1); }
         }
 
-        /* Open Letter Card with Bengali Handwriting Style */
+        /* Open Letter Card with English Handwriting & Typewriter Effect */
         .ltr-paper-card {
           position: relative;
           z-index: 5;
@@ -424,41 +490,53 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           border-radius: 999px;
           background: #ffeaf2;
           color: #ff3b82;
-          font-family: "Anek Bangla", sans-serif;
-          font-size: 0.78rem;
-          font-weight: 600;
+          font-family: "Patrick Hand", "Caveat", cursive;
+          font-size: 0.95rem;
         }
 
         .ltr-for-cutie {
-          font-family: "Anek Bangla", "Hind Siliguri", cursive, sans-serif;
-          font-size: 1.05rem;
+          font-family: "Caveat", cursive;
+          font-size: 1.45rem;
           font-weight: 700;
-          font-style: italic;
           color: #ff2a78;
         }
 
         .ltr-handwriting-title {
           margin: 0 0 16px;
-          font-family: "Anek Bangla", "Hind Siliguri", cursive, sans-serif;
-          font-size: 1.65rem;
+          font-family: "Caveat", cursive;
+          font-size: 2.15rem;
           font-weight: 700;
-          font-style: italic;
           color: #261e22;
-          line-height: 1.3;
+          line-height: 1.2;
         }
 
-        .ltr-handwriting-body {
-          font-family: "Anek Bangla", "Hind Siliguri", cursive, sans-serif;
-          font-style: italic;
-          font-weight: 500;
-          font-size: 1.04rem;
-          line-height: 1.72;
+        .ltr-typewriter-body {
+          font-family: "Patrick Hand", "Caveat", cursive;
+          font-size: 1.24rem;
+          line-height: 1.52;
           color: #463c41;
-          letter-spacing: 0.01em;
         }
 
-        .ltr-handwriting-body p {
+        .ltr-typewriter-body p {
           margin: 0 0 12px;
+          min-height: 1.5em;
+        }
+
+        .ltr-line-placeholder {
+          opacity: 0;
+        }
+
+        .ltr-caret {
+          display: inline-block;
+          margin-left: 2px;
+          color: #ff2a78;
+          font-weight: 700;
+          animation: ltrBlink 0.75s step-end infinite;
+        }
+
+        @keyframes ltrBlink {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0; }
         }
 
         .ltr-sign-box {
@@ -471,18 +549,16 @@ export default function Letter({ onContinue, onNext, onComplete }) {
 
         .ltr-sign-main {
           margin: 0 0 4px;
-          font-family: "Anek Bangla", "Hind Siliguri", cursive, sans-serif;
-          font-style: italic;
+          font-family: "Caveat", cursive;
           font-weight: 700;
-          font-size: 1.5rem;
+          font-size: 2rem;
           color: #ff2474;
         }
 
         .ltr-sign-sub {
           margin: 0;
-          font-family: "Anek Bangla", "Hind Siliguri", cursive, sans-serif;
-          font-style: italic;
-          font-size: 1.02rem;
+          font-family: "Caveat", cursive;
+          font-size: 1.38rem;
           color: #6b5b63;
         }
 
@@ -498,9 +574,8 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           border: none;
           background: transparent;
           padding: 6px 4px;
-          font-family: "Anek Bangla", "Hind Siliguri", sans-serif;
-          font-size: 0.92rem;
-          font-weight: 600;
+          font-family: "Patrick Hand", "Caveat", cursive;
+          font-size: 1.15rem;
           color: #8b7b82;
           cursor: pointer;
         }
@@ -512,9 +587,8 @@ export default function Letter({ onContinue, onNext, onComplete }) {
           padding: 10px 22px;
           background: #ff8fb8;
           color: #ffffff;
-          font-family: "Anek Bangla", "Hind Siliguri", sans-serif;
-          font-size: 0.95rem;
-          font-weight: 700;
+          font-family: "Patrick Hand", "Caveat", cursive;
+          font-size: 1.15rem;
           cursor: pointer;
           box-shadow: 0 8px 18px rgba(255, 72, 138, 0.25);
           transition: transform 0.18s ease, background 0.18s ease;
@@ -550,13 +624,13 @@ export default function Letter({ onContinue, onNext, onComplete }) {
       {stage === "archery" && (
         <div className="ltr-archery-wrap">
           <div className="ltr-top-note">
-            <p className="ltr-small-tag">একটি ছোট্ট সারপ্রাইজ</p>
+            <p className="ltr-small-tag">A LITTLE SOMETHING, FOR YOU</p>
             <span className="ltr-attempt-banner">{attemptMsg}</span>
           </div>
 
           {!balloonPopped && (
             <div className="ltr-balloon-target" aria-hidden="true">
-              <div className="ltr-balloon-heart-body">♥</div>
+              <div className="ltr-balloon-orb">♥</div>
               <div className="ltr-balloon-tail" />
             </div>
           )}
@@ -570,49 +644,51 @@ export default function Letter({ onContinue, onNext, onComplete }) {
             onPointerMove={handleBowPointerMove}
             onPointerUp={handleBowPointerUp}
             onPointerCancel={handleBowPointerUp}
-            aria-label="Pull and release arrow to pop the balloon"
+            aria-label="Pull and release arrow to aim at the balloon"
           >
-            <svg viewBox="0 0 140 140" width="130" height="130">
-              {/* Bow limbs */}
-              <path
-                d={`M 26 26 Q ${58 + bowBendPx} 70 26 114`}
-                fill="none"
-                stroke="#6d3524"
-                strokeWidth="5"
-                strokeLinecap="round"
-              />
-              {/* Bowstring pulled back */}
-              <line
-                x1="26"
-                y1="26"
-                x2={26 - pullBackPx}
-                y2="70"
-                stroke="#d66c96"
-                strokeWidth="1.8"
-              />
-              <line
-                x1="26"
-                y1="114"
-                x2={26 - pullBackPx}
-                y2="70"
-                stroke="#d66c96"
-                strokeWidth="1.8"
-              />
-              {/* Loaded Arrow */}
-              {!arrowFlight && !balloonPopped && (
-                <g transform={`translate(${-pullBackPx}, 0) rotate(-36 42 70)`}>
-                  <line
-                    x1="16"
-                    y1="70"
-                    x2="86"
-                    y2="70"
-                    stroke="#59291c"
-                    strokeWidth="2.8"
-                  />
-                  <polygon points="86,65 98,70 86,75" fill="#e63973" />
-                  <polygon points="16,70 24,65 21,70 24,75" fill="#ff9ebb" />
-                </g>
-              )}
+            <svg viewBox="0 0 140 140" width="124" height="124">
+              <g transform={`rotate(${aimAngleDeg} 52 70)`}>
+                {/* Wooden Bow */}
+                <path
+                  d={`M 26 24 Q ${56 + bowBendPx} 70 26 116`}
+                  fill="none"
+                  stroke="#6d3524"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                />
+                {/* Pulled Bowstring */}
+                <line
+                  x1="26"
+                  y1="24"
+                  x2={26 - pullBackPx}
+                  y2="70"
+                  stroke="#d66c96"
+                  strokeWidth="1.8"
+                />
+                <line
+                  x1="26"
+                  y1="116"
+                  x2={26 - pullBackPx}
+                  y2="70"
+                  stroke="#d66c96"
+                  strokeWidth="1.8"
+                />
+                {/* Aimed Arrow */}
+                {!arrowFlight && !balloonPopped && (
+                  <g transform={`translate(${-pullBackPx}, 0)`}>
+                    <line
+                      x1="18"
+                      y1="70"
+                      x2="92"
+                      y2="70"
+                      stroke="#59291c"
+                      strokeWidth="2.8"
+                    />
+                    <polygon points="92,65 105,70 92,75" fill="#e63973" />
+                    <polygon points="18,70 27,65 24,70 27,75" fill="#ff9ebb" />
+                  </g>
+                )}
+              </g>
             </svg>
           </button>
 
@@ -620,7 +696,7 @@ export default function Letter({ onContinue, onNext, onComplete }) {
             <div
               className="ltr-flying-arrow"
               style={{
-                transform: `translate3d(${arrowFlight.x - 55}px, ${arrowFlight.y - 9}px, 0) rotate(${arrowFlight.angleDeg}deg)`,
+                transform: `translate3d(${arrowFlight.x - 58}px, ${arrowFlight.y - 9}px, 0) rotate(${arrowFlight.angleDeg}deg)`,
               }}
             >
               <svg viewBox="0 0 80 20" width="80" height="20">
@@ -662,24 +738,20 @@ export default function Letter({ onContinue, onNext, onComplete }) {
         </div>
       )}
 
-      {/* Stage 3: Open Letter in Bengali Handwriting Style */}
+      {/* Stage 3: Open Letter in English Handwriting with Typewriter Animation */}
       {stage === "letter" && (
         <article className="ltr-paper-card">
           <div className="ltr-top-meta">
             <span className="ltr-page-pill">Page {letterPage} of 2</span>
-            <span className="ltr-for-cutie">আমার কিউটির জন্য</span>
+            <span className="ltr-for-cutie">For My Cutie</span>
           </div>
 
           {letterPage === 1 ? (
             <>
               <h3 className="ltr-handwriting-title">
-                happy birthday My Dear Cutiepie 🎂
+                Happy Birthday, Cutie 🎂
               </h3>
-              <div className="ltr-handwriting-body">
-                {PAGE_1_PARAGRAPHS.map((line, i) => (
-                  <p key={i}>{line}</p>
-                ))}
-              </div>
+              <TypewriterParagraphs key="page-1" lines={PAGE_1_LINES} speed={22} />
               <div className="ltr-nav-row">
                 <button
                   type="button"
@@ -692,15 +764,11 @@ export default function Letter({ onContinue, onNext, onComplete }) {
             </>
           ) : (
             <>
-              <div className="ltr-handwriting-body">
-                {PAGE_2_PARAGRAPHS.map((line, i) => (
-                  <p key={i}>{line}</p>
-                ))}
-              </div>
+              <TypewriterParagraphs key="page-2" lines={PAGE_2_LINES} speed={24} />
 
               <div className="ltr-sign-box">
-                <p className="ltr-sign-main">many many happy returns of the day cuty.।</p>
-                <p className="ltr-sign-sub"> Forever My Favourite, No Matter What. ♡ </p>
+                <p className="ltr-sign-main">I love you, Cutie.</p>
+                <p className="ltr-sign-sub">Always &amp; forever</p>
               </div>
 
               <div className="ltr-nav-row">
