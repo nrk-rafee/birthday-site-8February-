@@ -8,6 +8,7 @@ import HappyBirthday from "./components/HappyBirthday";
 import PhotoGallery from "./components/PhotoGallery";
 import PuzzleGame from "./components/PuzzleGame";
 import Letter from "./components/Letter";
+import BalloonScratchSurprise from "./components/BalloonScratchSurprise";
 
 const PLANE_IMAGE = "/images/Screenshot_20261201-154231~2.jpg";
 const BIRTHDAY_GIF = "/images/Birthday%20.gif";
@@ -269,7 +270,7 @@ function IntroContent({
             repeat: holding ? Infinity : 0,
           }}
         >
-          DON'T LET GO UNTIL IT OPENS!
+          DON&apos;T LET GO UNTIL IT OPENS!
         </motion.div>
       </div>
     </div>
@@ -494,7 +495,7 @@ function BirthdayWelcome({ onStart }) {
         animate={{ opacity: 1 }}
         transition={{ delay: 0.6 }}
       >
-        ✨ Yes, it's YOU! A little surprise awaits... ✨
+        ✨ Yes, it&apos;s YOU! A little surprise awaits... ✨
       </motion.p>
 
       {/* START BUTTON */}
@@ -598,7 +599,8 @@ export default function BirthdayApp() {
     };
   }, []);
 
-  // WEBSITE PAGES FLOW: Celebration -> HappyBirthday -> PhotoGallery -> PuzzleGame -> Letter
+  // WEBSITE PAGES FLOW:
+  // Celebration -> HappyBirthday -> PhotoGallery -> PuzzleGame -> Letter -> BalloonScratchSurprise
 
   const screens = [
     <Celebration
@@ -625,6 +627,12 @@ export default function BirthdayApp() {
     <Letter
       key="letter"
       onBack={() => setCurrentScreen(3)}
+      onContinue={() => setCurrentScreen(5)}
+    />,
+
+    <BalloonScratchSurprise
+      key="balloon-scratch"
+      onFinish={() => setCurrentScreen(0)}
     />,
   ];
 
