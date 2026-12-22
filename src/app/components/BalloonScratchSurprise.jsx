@@ -23,6 +23,49 @@ const CONFETTI_PIECES = Array.from({ length: 34 }, (_, i) => ({
   rotate: `${(i * 47) % 360}deg`,
 }));
 
+const AZ_NOTES = [
+  { letter: "A", title: "Adorable", text: "Your cute expressions and little moments make every day brighter." },
+  { letter: "B", title: "Beautiful", text: "Even on messy hair days, you still look unreal to me." },
+  { letter: "C", title: "Caring", text: "The way you check in and care makes me feel so lucky." },
+  { letter: "D", title: "Dream Come True", text: "Every wish I ever quietly made feels real with you." },
+  { letter: "E", title: "Everything", text: "My best friend, my safe place, my favorite person." },
+  { letter: "F", title: "Funny", text: "Your silly jokes fix my mood in seconds." },
+  { letter: "G", title: "Gorgeous", text: "I still catch myself smiling whenever I see you." },
+  { letter: "H", title: "Hugs", text: "There is no peace quite like a hug from you." },
+  { letter: "I", title: "Irreplaceable", text: "No one could ever take your spot in my life." },
+  { letter: "J", title: "Joy", text: "You turn ordinary hours into memories I keep forever." },
+  { letter: "K", title: "Kindness", text: "Your soft heart is my favorite thing about you." },
+  { letter: "L", title: "Laughter", text: "Our random inside jokes are a whole language." },
+  { letter: "M", title: "Magic", text: "You bring warmth into every room you walk into." },
+  { letter: "N", title: "Naughty", text: "Your playful teasing keeps life exciting." },
+  { letter: "O", title: "One & Only", text: "Out of everyone in the world, it's always you." },
+  { letter: "P", title: "Precious", text: "Even your name brings a smile to my face." },
+  { letter: "Q", title: "Queen", text: "Ruling my heart effortlessly every single day." },
+  { letter: "R", title: "Radiance", text: "You glow even when you're tired." },
+  { letter: "S", title: "Smile", text: "I always want to be the reason behind it." },
+  { letter: "T", title: "Together", text: "Here's to every birthday, trip, and quiet evening ahead." },
+  { letter: "U", title: "Understanding", text: "Thank you for accepting every version of me." },
+  { letter: "V", title: "Voice", text: "Hearing you call my name is instant comfort." },
+  { letter: "W", title: "Warmth", text: "A steady, gentle light in my life." },
+  { letter: "X", title: "Xtra Special", text: "Plain days turn golden just because you're in them." },
+  { letter: "Y", title: "You", text: "Not just as you are—just being you is enough." },
+  { letter: "Z", title: "Forever", text: "My favorite chapter, written with you." },
+];
+
+function CloudSvg({ className }) {
+  return (
+    <svg viewBox="0 0 120 62" className={className} aria-hidden="true">
+      <path
+        d="M28 50 H92 A16 16 0 0 0 94 18 A22 22 0 0 0 53 13 A18 18 0 0 0 24 26 A13 13 0 0 0 28 50 Z"
+        fill="rgba(255, 255, 255, 0.14)"
+        stroke="rgba(255, 255, 255, 0.55)"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function MixedBalloonGraphic({ id, shape, color, hi, sh, stringCol }) {
   const gradId = `bl-${shape}-${id}-${color.replace("#", "")}`;
 
@@ -53,13 +96,7 @@ function MixedBalloonGraphic({ id, shape, color, hi, sh, stringCol }) {
         </>
       ) : (
         <>
-          <ellipse
-            cx="32"
-            cy="28"
-            rx="22"
-            ry="25"
-            fill={`url(#${gradId})`}
-          />
+          <ellipse cx="32" cy="28" rx="22" ry="25" fill={`url(#${gradId})`} />
           <polygon points="28,52 36,52 32,57" fill={sh} />
           <ellipse
             cx="22"
@@ -72,7 +109,6 @@ function MixedBalloonGraphic({ id, shape, color, hi, sh, stringCol }) {
         </>
       )}
 
-      {/* Colored string tied beneath the balloon */}
       <path
         d="M32 55 Q27 65 34 73 T31 87"
         fill="none"
@@ -192,10 +228,16 @@ function ScratchNoteCanvas({ onRevealed }) {
 }
 
 export default function BalloonScratchSurprise({ onFinish, onNext, onComplete }) {
+  // "pop" -> "scratch" -> "deck"
   const [phase, setPhase] = useState("pop");
   const [poppedIds, setPoppedIds] = useState([]);
   const [flyAwayIds, setFlyAwayIds] = useState([]);
   const [noteRevealed, setNoteRevealed] = useState(false);
+
+  // Stacked A-Z deckle-edge notes state
+  const [cardIndex, setCardIndex] = useState(0);
+  const [swipeDir, setSwipeDir] = useState(null); // "left" | "right" | null
+  const dragStartXRef = useRef(null);
 
   const balloons = Array.from({ length: BALLOON_COUNT }, (_, idx) => {
     const palette = BALLOON_PALETTE[idx % BALLOON_PALETTE.length];
@@ -220,21 +262,34 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
     }, 950);
   };
 
-  const handleContinueFinal = () => {
+  const advanceCard = (dir = "right") => {
+    if (swipeDir) return;
+    setSwipeDir(dir);
+    setTimeout(() => {
+      setCardIndex((prev) => (prev + 1 < AZ_NOTES.length ? prev + 1 : 0));
+      setSwipeDir(null);
+    }, 340);
+  };
+
+  const handleFinishAction = () => {
     if (typeof onFinish === "function") return onFinish();
     if (typeof onNext === "function") return onNext();
     if (typeof onComplete === "function") return onComplete();
   };
 
+  const visibleStack = AZ_NOTES.slice(cardIndex, cardIndex + 4);
+
   return (
     <section className="pbs-root">
       <style>{`
+        @import url("https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&display=swap");
+
         .pbs-root {
           position: relative;
           min-height: 100dvh;
           width: 100%;
           box-sizing: border-box;
-          padding: 26px 16px 52px;
+          padding: 26px 16px 56px;
           background:
             radial-gradient(circle at 50% 16%, rgba(212, 168, 79, 0.14) 0%, transparent 45%),
             linear-gradient(180deg, #14120f 0%, #0b0a08 100%);
@@ -264,14 +319,8 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
         }
 
         @keyframes pbsConfettiFall {
-          0% {
-            transform: translate3d(0, -10px, 0) rotate(0deg);
-            opacity: 1;
-          }
-          100% {
-            transform: translate3d(0, 105dvh, 0) rotate(540deg);
-            opacity: 0.2;
-          }
+          0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 1; }
+          100% { transform: translate3d(0, 105dvh, 0) rotate(540deg); opacity: 0.2; }
         }
 
         .pbs-inner {
@@ -303,42 +352,45 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           color: rgba(235, 224, 198, 0.78);
         }
 
-        /* Panda with balloons rising from bottom to reference height + cloud outlines */
+        /* Panda with clouds on both sides */
         .pbs-panda-stage {
           position: relative;
-          width: 240px;
-          height: 148px;
+          width: 310px;
+          height: 152px;
           display: flex;
           align-items: center;
           justify-content: center;
           margin-bottom: 10px;
         }
 
-        .pbs-cloud-outline {
+        .pbs-cloud-svg {
           position: absolute;
-          border: 1.5px solid rgba(255, 255, 255, 0.42);
-          border-radius: 999px;
+          width: 96px;
+          height: 50px;
           pointer-events: none;
+          z-index: 1;
         }
 
         .pbs-cloud-left {
-          left: 6px;
-          bottom: 18px;
-          width: 48px;
-          height: 20px;
-          border-bottom: none;
-          border-radius: 28px 28px 0 0;
-          opacity: 0.7;
+          left: 2px;
+          bottom: 16px;
+          animation: pbsCloudDriftL 4.2s ease-in-out infinite;
         }
 
         .pbs-cloud-right {
-          right: 4px;
-          top: 26px;
-          width: 58px;
-          height: 24px;
-          border-bottom: none;
-          border-radius: 30px 30px 0 0;
-          opacity: 0.75;
+          right: 2px;
+          top: 18px;
+          animation: pbsCloudDriftR 4.6s ease-in-out infinite;
+        }
+
+        @keyframes pbsCloudDriftL {
+          0%, 100% { transform: translateX(0px); }
+          50% { transform: translateX(6px); }
+        }
+
+        @keyframes pbsCloudDriftR {
+          0%, 100% { transform: translateX(0px); }
+          50% { transform: translateX(-6px); }
         }
 
         .pbs-panda-rise {
@@ -357,17 +409,9 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
         }
 
         @keyframes pbsPandaRiseIn {
-          0% {
-            transform: translate3d(0, 210px, 0) scale(0.92);
-            opacity: 0;
-          }
-          18% {
-            opacity: 1;
-          }
-          100% {
-            transform: translate3d(0, 0, 0) scale(1);
-            opacity: 1;
-          }
+          0% { transform: translate3d(0, 210px, 0) scale(0.92); opacity: 0; }
+          18% { opacity: 1; }
+          100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
         }
 
         @keyframes pbsPandaGentleBob {
@@ -376,7 +420,7 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
         }
 
         .pbs-secret-banner {
-          margin: 4px 0 16px;
+          margin: 4px 0 14px;
           padding: 10px 18px;
           border-radius: 14px;
           border: 1px solid rgba(245, 223, 156, 0.35);
@@ -400,9 +444,9 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           color: rgba(235, 224, 198, 0.72);
         }
 
-        /* Pushed further down as requested */
+        /* Balloon panel pushed down into the lower marked region */
         .pbs-balloons-panel {
-          margin-top: 34px;
+          margin-top: 84px;
           width: 100%;
           padding: 20px 12px 16px;
           border-radius: 20px;
@@ -456,14 +500,8 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
         }
 
         @keyframes pbsHeartRisePop {
-          0% {
-            opacity: 1;
-            transform: translate3d(0, 0, 0) scale(1.12);
-          }
-          100% {
-            opacity: 0;
-            transform: translate3d(var(--drift-x, 20px), -150px, 0) scale(0.35);
-          }
+          0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.12); }
+          100% { opacity: 0; transform: translate3d(var(--drift-x, 20px), -150px, 0) scale(0.35); }
         }
 
         .pbs-next-btn {
@@ -528,19 +566,98 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           transition: opacity 0.45s ease;
         }
 
+        /* Video-style stacked deckle-edge A-Z note cards */
+        .pbs-deck-stage {
+          position: relative;
+          width: min(92vw, 370px);
+          height: 310px;
+          margin-top: 24px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .pbs-deck-card {
+          position: absolute;
+          width: 100%;
+          min-height: 256px;
+          padding: 26px 24px 24px;
+          box-sizing: border-box;
+          background:
+            radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.92), transparent 60%),
+            linear-gradient(165deg, #fbf6eb 0%, #f1e5cf 100%);
+          color: #241d19;
+          border-radius: 10px 14px 12px 16px;
+          box-shadow:
+            0 18px 36px rgba(0, 0, 0, 0.55),
+            inset 0 0 26px rgba(145, 108, 66, 0.2);
+          border: 1px solid rgba(176, 134, 84, 0.45);
+          cursor: pointer;
+          touch-action: pan-y;
+          transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.34s ease;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+        }
+
+        .pbs-deck-card.is-top.swipe-right {
+          transform: translate3d(145%, 24px, 0) rotate(18deg);
+          opacity: 0;
+        }
+
+        .pbs-deck-card.is-top.swipe-left {
+          transform: translate3d(-145%, 24px, 0) rotate(-18deg);
+          opacity: 0;
+        }
+
+        .pbs-deck-letter {
+          font-family: "Caveat", cursive;
+          font-size: 2.2rem;
+          font-weight: 700;
+          line-height: 1;
+          color: #241d19;
+        }
+
+        .pbs-deck-word {
+          margin: 2px 0 12px;
+          font-family: "Caveat", cursive;
+          font-size: 1.95rem;
+          font-weight: 700;
+          color: #c8285b;
+        }
+
+        .pbs-deck-text {
+          margin: 0 0 12px;
+          font-family: "Caveat", cursive;
+          font-size: 1.48rem;
+          line-height: 1.38;
+          color: #2d2521;
+        }
+
+        .pbs-deck-heart {
+          font-size: 0.95rem;
+          color: #241d19;
+        }
+
+        .pbs-deck-footer {
+          margin-top: 14px;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          font-family: system-ui, -apple-system, sans-serif;
+          font-size: 0.82rem;
+          color: rgba(245, 223, 156, 0.82);
+        }
+
         @keyframes pbsFadeUp {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
         }
       `}</style>
 
-      {(allPopped || noteRevealed) && (
+      {(allPopped || noteRevealed || phase === "deck") && (
         <div className="pbs-confetti-layer" aria-hidden="true">
           {CONFETTI_PIECES.map((c) => (
             <span
@@ -561,22 +678,28 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
       <div className="pbs-inner">
         <div className="pbs-header-top">
           <h2 className="pbs-title">
-            {phase === "pop" ? "🎈 Pop Every Balloon 🎈" : "🟡 A Hidden Note 🟡"}
+            {phase === "pop"
+              ? "🎈 Pop Every Balloon 🎈"
+              : phase === "scratch"
+              ? "🟡 A Hidden Note 🟡"
+              : "💌 Little Notes For You 💌"}
           </h2>
           <p className="pbs-subtitle">
             {phase === "pop"
               ? "Pop them all to reveal a secret message!"
-              : noteRevealed
-              ? "Here it is 🤍"
-              : "👆 Rub the card with your mouse or finger!"}
+              : phase === "scratch"
+              ? noteRevealed
+                ? "Here it is 🤍"
+                : "👆 Rub the card with your mouse or finger!"
+              : "Tap or slide each card aside to reveal the next note"}
           </p>
         </div>
 
-        {phase === "pop" ? (
+        {phase === "pop" && (
           <>
             <div className="pbs-panda-stage">
-              <span className="pbs-cloud-outline pbs-cloud-left" aria-hidden="true" />
-              <span className="pbs-cloud-outline pbs-cloud-right" aria-hidden="true" />
+              <CloudSvg className="pbs-cloud-svg pbs-cloud-left" />
+              <CloudSvg className="pbs-cloud-svg pbs-cloud-right" />
               <div className="pbs-panda-rise">
                 <img
                   src={PANDA_BALLOON_IMG}
@@ -653,7 +776,9 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
               </button>
             )}
           </>
-        ) : (
+        )}
+
+        {phase === "scratch" && (
           <div className="pbs-scratch-wrap">
             <div className="pbs-scratch-shell">
               <div className="pbs-hidden-note-content">
@@ -670,12 +795,81 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
               <button
                 type="button"
                 className="pbs-next-btn"
-                onClick={handleContinueFinal}
+                onClick={() => {
+                  setCardIndex(0);
+                  setPhase("deck");
+                }}
               >
-                CONTINUE →
+                NEXT SURPRISE →
               </button>
             )}
           </div>
+        )}
+
+        {phase === "deck" && (
+          <>
+            <div className="pbs-deck-stage">
+              {[...visibleStack].reverse().map((card, revIdx) => {
+                const depth = visibleStack.length - 1 - revIdx;
+                const isTop = depth === 0;
+                const rotateDeg = depth === 0 ? -2 : depth === 1 ? 3.5 : -4.5;
+                const offsetY = depth * 11;
+                const offsetX = depth * 5;
+
+                return (
+                  <article
+                    key={card.letter}
+                    className={`pbs-deck-card ${isTop ? "is-top" : ""} ${
+                      isTop && swipeDir ? `swipe-${swipeDir}` : ""
+                    }`}
+                    style={{
+                      zIndex: 20 - depth,
+                      transform: isTop
+                        ? "translate3d(0, 0, 0) rotate(-2deg)"
+                        : `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotateDeg}deg) scale(${
+                            1 - depth * 0.03
+                          })`,
+                    }}
+                    onPointerDown={(e) => {
+                      if (!isTop) return;
+                      dragStartXRef.current = e.clientX;
+                    }}
+                    onPointerUp={(e) => {
+                      if (!isTop || dragStartXRef.current === null) return;
+                      const deltaX = e.clientX - dragStartXRef.current;
+                      dragStartXRef.current = null;
+                      if (Math.abs(deltaX) > 36) {
+                        advanceCard(deltaX < 0 ? "left" : "right");
+                      } else {
+                        advanceCard("right");
+                      }
+                    }}
+                  >
+                    <span className="pbs-deck-letter">{card.letter}</span>
+                    <h3 className="pbs-deck-word">{card.title}</h3>
+                    <p className="pbs-deck-text">{card.text}</p>
+                    <span className="pbs-deck-heart" aria-hidden="true">
+                      ♥
+                    </span>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="pbs-deck-footer">
+              <span>
+                Card {cardIndex + 1} of {AZ_NOTES.length}
+              </span>
+              <button
+                type="button"
+                className="pbs-next-btn"
+                style={{ marginTop: 0, padding: "9px 20px", fontSize: "0.8rem" }}
+                onClick={handleFinishAction}
+              >
+                FINISH →
+              </button>
+            </div>
+          </>
         )}
       </div>
     </section>
