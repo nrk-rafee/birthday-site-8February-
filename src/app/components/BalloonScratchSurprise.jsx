@@ -163,7 +163,7 @@ function ScratchNoteCanvas({ onRevealed }) {
     revealedRef.current = false;
     paintGoldFoil();
   }, [paintGoldFoil]);
-
+  
   const checkScratchProgress = () => {
     if (revealedRef.current) return;
     const canvas = canvasRef.current;
