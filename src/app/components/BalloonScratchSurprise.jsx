@@ -23,6 +23,12 @@ const CONFETTI_PIECES = Array.from({ length: 34 }, (_, i) => ({
   rotate: `${(i * 47) % 360}deg`,
 }));
 
+const CORNER_FLOWERS = [
+  "🌸", "🌼", "🌷", "🌺", "🌻", "💐", "🪷", "🌹", "✨",
+  "🌸", "🌼", "🌷", "🌺", "🌻", "💐", "🪷", "🌹", "✨",
+  "🌸", "🌼", "🌷", "🌺", "🌻", "💐", "🪷", "🌹",
+];
+
 const AZ_NOTES = [
   { letter: "A", title: "Adorable", text: "Your cute expressions and little moments make every day brighter." },
   { letter: "B", title: "Beautiful", text: "Even on messy hair days, you still look unreal to me." },
@@ -49,8 +55,391 @@ const AZ_NOTES = [
   { letter: "W", title: "Warmth", text: "A steady, gentle light in my life." },
   { letter: "X", title: "Xtra Special", text: "Plain days turn golden just because you're in them." },
   { letter: "Y", title: "You", text: "Not just as you are—just being you is enough." },
-  { letter: "Z", title: "Forever", text: "My favorite chapter, written with you." },
+  {
+    letter: "Z",
+    title: "Zindagi",
+    text: "My favorite chapter of life began with you, and every story ahead belongs with you. ♥",
+  },
 ];
+
+// =============================================================================
+// 3D Sparkling Bouquet Canvas (ported from the PyOpenGL script)
+// =============================================================================
+function SparklingBouquet3D() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0 + 1e-8), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const mix = (a, b, t) => a * (1 - t) + b * t;
+    const mixCol = (c1, c2, t) => [
+      mix(c1[0], c2[0], t),
+      mix(c1[1], c2[1], t),
+      mix(c1[2], c2[2], t),
+    ];
+
+    const C_BURG_DARK = [118, 20, 44];
+    const C_BURG_MID = [199, 61, 92];
+    const C_BURG_BRIGHT = [245, 133, 158];
+    const C_BURG_RIM = [255, 230, 237];
+
+    const C_CHAMP_DARK = [132, 104, 76];
+    const C_CHAMP_MID = [214, 191, 163];
+    const C_CHAMP_BRIGHT = [250, 237, 217];
+    const C_CHAMP_RIM = [255, 252, 245];
+
+    const C_WRAP_DARK = [92, 12, 28];
+    const C_WRAP_MID = [189, 46, 76];
+    const C_WRAP_RIM = [255, 199, 214];
+
+    const C_GOLD_DEEP = [158, 112, 61];
+    const C_GOLD_WARM = [250, 196, 128];
+    const C_GOLD_BRIGHT = [255, 232, 189];
+    const C_PEARL = [255, 247, 235];
+    const C_TRAIL = [255, 189, 133];
+
+    let seed = 2026;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const pts = [];
+    const pushPt = (x, y, z, col, size, order, type = 0, trail = -1) => {
+      pts.push({
+        x, y, z,
+        r: Math.round(clamp(col[0], 0, 255)),
+        g: Math.round(clamp(col[1], 0, 255)),
+        b: Math.round(clamp(col[2], 0, 255)),
+        size,
+        order,
+        phase: rand() * Math.PI * 2,
+        type, // 0 dot, 1 glow, 2 star, 3 snow
+        trail,
+      });
+    };
+
+    const basisOf = (dir) => {
+      const len = Math.hypot(dir[0], dir[1], dir[2]) + 1e-8;
+      const y = [dir[0] / len, dir[1] / len, dir[2] / len];
+      const ref = Math.abs(y[2]) > 0.94 ? [1, 0, 0] : [0, 0, 1];
+      let xx = ref[1] * y[2] - ref[2] * y[1];
+      let xy = ref[2] * y[0] - ref[0] * y[2];
+      let xz = ref[0] * y[1] - ref[1] * y[0];
+      const xl = Math.hypot(xx, xy, xz) + 1e-8;
+      const x = [xx / xl, xy / xl, xz / xl];
+      const z = [
+        x[1] * y[2] - x[2] * y[1],
+        x[2] * y[0] - x[0] * y[2],
+        x[0] * y[1] - x[1] * y[0],
+      ];
+      return { x, y, z };
+    };
+
+    // 1. Pleated Wrapping Paper
+    const yWaist = -2.12;
+    for (let i = 0; i < 36; i++) {
+      const ang = (i / 36) * Math.PI * 2;
+      for (let j = 0; j < 14; j++) {
+        const s = j / 13;
+        const hem = -4.75 + 0.32 * Math.sin(ang) ** 2;
+        const y = mix(hem, yWaist, s);
+        const r = mix(1.06, 0.34, s ** 0.72) + 0.05 * Math.sin(ang * 12) * (1 - 0.65 * s);
+        const pleat = 0.5 + 0.5 * Math.sin(ang * 12);
+        const edge = smoothstep(0.1, 0, s);
+        const col = mixCol(mixCol(C_WRAP_DARK, C_WRAP_MID, 0.3 + 0.55 * pleat), C_WRAP_RIM, edge * 0.8);
+        pushPt(r * Math.sin(ang), y, r * Math.cos(ang) * 0.78, col, 2.0 + edge * 1.4, 0.02 + 0.24 * s, 0);
+      }
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 26; i++) {
+        const u = i / 25;
+        for (let j = 0; j < 16; j++) {
+          const s = j / 15;
+          const topX = side * mix(2.7, -0.32, u);
+          const topY = mix(side < 0 ? 0.68 : 0.78, -0.82, u ** 1.15);
+          const botX = side * mix(0.36, -0.18, u);
+          const x = mix(botX, topX, s);
+          const y = mix(yWaist + 0.02, topY, s);
+          const z = (0.52 + 0.52 * (1 - (u - 0.55) ** 2 * 1.8)) * mix(0.6, 0.94, s) + (side < 0 ? 0.08 : 0);
+          const rim = clamp(smoothstep(0.88, 1, s) + smoothstep(0.92, 1, u) * 0.9 + smoothstep(0.06, 0, u) * 0.85, 0, 1);
+          const col = mixCol(mixCol(C_WRAP_DARK, C_WRAP_MID, 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(u * 28))), C_WRAP_RIM, rim * 0.92);
+          pushPt(x, y, z, col, 2.0 + rim * 1.8, 0.16 + 0.16 * s, 0);
+        }
+      }
+    }
+
+    // 2. Gold Ribbon Bow & Tails
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 42; i++) {
+        const u = (i / 41) * Math.PI;
+        const su = Math.sin(u);
+        for (let k = -1; k <= 1; k++) {
+          const lx = side * (0.14 + 1.38 * su ** 0.78);
+          const ly = yWaist + 0.5 * Math.sin(u * 2) * 0.55 + k * 0.16 * (0.45 + 0.7 * su);
+          const lz = 0.62 + 0.34 * su;
+          const col = k === 0 ? C_GOLD_WARM : C_PEARL;
+          pushPt(lx, ly, lz, col, k === 0 ? 2.1 : 2.9, 0.3, 0);
+        }
+      }
+      for (let i = 0; i < 30; i++) {
+        const t = i / 29;
+        const tx = side * mix(0.12, side < 0 ? 1.25 : 0.92, t);
+        const ty = yWaist - 0.1 - t * (side < 0 ? 2.2 : 1.7);
+        const tz = 0.74 - 0.35 * t + Math.sin(t * Math.PI) * 0.25;
+        pushPt(tx, ty, tz, t > 0.8 ? C_PEARL : C_GOLD_WARM, 2.6, 0.32 + 0.08 * t, 0);
+      }
+    }
+    pushPt(0, yWaist, 0.86, C_GOLD_WARM, 18, 0.31, 1);
+    pushPt(0, yWaist, 0.88, C_PEARL, 14, 0.32, 2);
+
+    // 3. Sculptural Jewel-Beaded Roses
+    const addRose = (center, dir, scale, isChamp, petals, isBud, ordBase) => {
+      const b = basisOf(dir);
+      const cDark = isChamp ? C_CHAMP_DARK : C_BURG_DARK;
+      const cMid = isChamp ? C_CHAMP_MID : C_BURG_MID;
+      const cHi = isChamp ? C_CHAMP_BRIGHT : C_BURG_BRIGHT;
+      const cRim = isChamp ? C_CHAMP_RIM : C_BURG_RIM;
+
+      if (!isBud) {
+        pushPt(center[0] + b.y[0] * 0.14 * scale, center[1] + b.y[1] * 0.14 * scale, center[2] + b.y[2] * 0.14 * scale, cHi, 15 * scale, ordBase, 1);
+      }
+
+      for (let k = 0; k < petals; k++) {
+        const q = k / Math.max(1, petals - 1);
+        const reach = scale * (isBud ? 0.42 + 0.58 * q : 0.28 + 0.78 * q ** 0.92);
+        const lean = ((isBud ? 6 + 30 * q ** 1.1 : 8 + 68 * q ** 1.08) * Math.PI) / 180;
+        const curlAmt = isBud ? 0.22 * q ** 1.3 : 0.58 * q ** 1.15;
+        const span = isBud ? 1.45 - 0.15 * q : 1.18 + 0.34 * q;
+        const ns = isBud ? 5 : 6;
+        const nu = isBud ? 6 : 8;
+
+        for (let si = 0; si < ns; si++) {
+          const s = 0.12 + (si / (ns - 1)) * 0.88;
+          for (let ui = 0; ui < nu; ui++) {
+            const u = -1 + (ui / (nu - 1)) * 2;
+            const curl = curlAmt * smoothstep(0.56, 1, s);
+            const edgeShape = 1 - 0.28 * Math.abs(u) ** 2.35;
+            const cupR = reach * (0.14 + 0.86 * s) * (edgeShape * Math.sin(lean) + 0.22 * curl);
+            const cupH = reach * (0.04 + s * edgeShape * Math.cos(lean) - 0.24 * curl * 0.8);
+            const ang = GOLDEN_ANGLE * k + u * span * 0.58;
+            const lx = cupR * Math.cos(ang);
+            const ly = cupH;
+            const lz = cupR * Math.sin(ang);
+
+            const wx = center[0] + lx * b.x[0] + ly * b.y[0] + lz * b.z[0];
+            const wy = center[1] + lx * b.x[1] + ly * b.y[1] + lz * b.z[1];
+            const wz = center[2] + lx * b.x[2] + ly * b.y[2] + lz * b.z[2];
+
+            const rim = clamp(smoothstep(0.8, 1, s) + smoothstep(0.86, 1, Math.abs(u)) * 0.7, 0, 1);
+            let col = mixCol(cDark, cMid, clamp(0.18 + 0.56 * s + 0.22 * q, 0, 1));
+            col = mixCol(col, cHi, smoothstep(0.55, 0.95, s) * 0.55);
+            col = mixCol(col, cRim, rim * 0.94);
+
+            pushPt(wx, wy, wz, col, (1.8 + 1.5 * rim) * (0.85 + 0.25 * scale), ordBase + 0.14 * q, 0);
+          }
+        }
+        if (!isBud && k >= petals - 5 && k % 2 === 0) {
+          const ang = GOLDEN_ANGLE * k;
+          const r = reach * 0.85 * Math.sin(lean);
+          const wx = center[0] + Math.cos(ang) * r * b.x[0] + Math.sin(ang) * r * b.z[0];
+          const wy = center[1] + reach * 0.55 * b.y[1];
+          const wz = center[2] + Math.cos(ang) * r * b.x[2] + Math.sin(ang) * r * b.z[2];
+          pushPt(wx, wy, wz, cRim, 11 * scale, ordBase + 0.16, 2);
+        }
+      }
+    };
+
+    const roses = [
+      [[0.0, 0.18, 0.82], [0.0, 0.44, 0.9], 1.15, true, 16, false, 0.34],
+      [[-1.48, 0.94, 0.32], [-0.4, 0.48, 0.78], 1.02, false, 15, false, 0.38],
+      [[0.82, 1.38, 0.26], [0.24, 0.5, 0.83], 1.02, false, 15, false, 0.4],
+      [[-0.78, 2.26, -0.06], [-0.22, 0.58, 0.78], 1.0, true, 15, false, 0.42],
+      [[0.58, 2.86, -0.34], [0.14, 0.62, 0.77], 0.92, false, 14, false, 0.45],
+      [[1.68, 2.14, -0.1], [0.56, 0.46, 0.69], 0.82, true, 13, false, 0.46],
+      [[1.4, 0.36, 0.64], [0.46, 0.42, 0.78], 0.68, false, 12, false, 0.44],
+      [[-0.62, 3.56, -0.28], [-0.18, 0.88, 0.44], 0.46, false, 10, true, 0.5],
+      [[-2.08, 2.66, 0.04], [-0.68, 0.66, 0.32], 0.38, false, 9, true, 0.51],
+      [[2.34, 1.56, 0.08], [0.76, 0.56, 0.32], 0.38, false, 9, true, 0.52],
+    ];
+    roses.forEach((r) => addRose(...r));
+
+    // 4. Baby's breath sprigs
+    const sprigs = [
+      [[0.0, 0.9, 0.42], [-0.18, 0.94, 0.26], 1.35],
+      [[0.22, 0.86, 0.34], [0.24, 0.94, 0.22], 1.48],
+      [[-1.42, 1.45, 0.28], [-0.65, 0.72, 0.24], 1.12],
+      [[-0.12, 2.42, -0.22], [0.05, 0.98, 0.05], 1.38],
+      [[1.56, 1.5, 0.24], [0.68, 0.7, 0.22], 1.05],
+      [[0.38, 3.12, -0.35], [-0.18, 0.96, 0.06], 0.95],
+    ];
+    sprigs.forEach(([base, dir, h]) => {
+      const b = basisOf(dir);
+      for (let i = 0; i < 6; i++) {
+        const phi = i * 1.9 + 0.3;
+        const ex = base[0] + b.x[0] * Math.cos(phi) * 0.45 + b.y[0] * h * (0.65 + (i % 2) * 0.35);
+        const ey = base[1] + b.x[1] * Math.cos(phi) * 0.45 + b.y[1] * h * (0.65 + (i % 2) * 0.35);
+        const ez = base[2] + b.z[2] * Math.sin(phi) * 0.3 + b.y[2] * h * 0.8;
+        pushPt(ex, ey, ez, C_PEARL, 3.2, 0.56, 0);
+        pushPt(ex + 0.05, ey + 0.04, ez, C_GOLD_BRIGHT, 2.8, 0.57, 0);
+      }
+    });
+
+    // 5. Spiral-to-Heart Light Trail
+    const ctrl = [
+      [-0.55, -5.1, 0.55],
+      [0.35, -4.65, 0.95],
+      [1.35, -4.15, 0.72],
+      [1.82, -3.55, 0.08],
+      [1.1, -2.98, -0.88],
+      [-0.78, -3.22, -1.0],
+      [-2.0, -3.1, -0.22],
+      [-2.58, -2.35, 0.62],
+      [-1.88, -1.5, 1.2],
+      [-0.18, -0.8, 1.44],
+      [1.5, -0.65, 1.18],
+      [2.65, -0.42, 0.6],
+      [3.04, 0.62, -0.02],
+      [2.52, 1.92, -0.58],
+      [2.9, 3.12, -0.3],
+      [2.32, 4.35, -0.05],
+      [1.15, 4.75, 0.14],
+      [0.12, 4.15, -0.18],
+      [-0.95, 4.38, 0.12],
+      [-2.14, 3.88, 0.25],
+      [-2.85, 2.82, 0.02],
+      [-2.52, 1.9, -0.32],
+    ];
+    for (let i = 0; i < ctrl.length - 1; i++) {
+      const a = ctrl[i];
+      const b = ctrl[i + 1];
+      for (let j = 0; j < 18; j++) {
+        const u = j / 18;
+        const t = (i + u) / (ctrl.length - 1);
+        const x = mix(a[0], b[0], u);
+        const y = mix(a[1], b[1], u);
+        const z = mix(a[2], b[2], u);
+        pushPt(x, y, z, C_TRAIL, 2.6, 0.56 + 0.36 * t, 0, t);
+        if (j % 4 === 0) pushPt(x, y, z, C_GOLD_WARM, 9, 0.56 + 0.36 * t, 1, t);
+        if (j === 0) pushPt(x, y, z, C_PEARL, 14, 0.57 + 0.36 * t, 2, t);
+      }
+    }
+
+    // 6. Ambient snowflakes & starbursts
+    const stars = [
+      [-2.5, 2.7, 0.3, 14], [1.55, 4.65, 0.18, 16], [-1.8, 4.0, 0.28, 15],
+      [2.5, -0.5, 0.72, 14], [-2.4, -0.85, 0.65, 13], [1.95, -1.75, 0.5, 13],
+      [0.0, 5.2, 0.2, 16],
+    ];
+    stars.forEach(([x, y, z, s]) => pushPt(x, y, z, C_PEARL, s, 0.75, 2));
+
+    let rafId = 0;
+    const startTs = performance.now();
+
+    const drawStar = (cx, cy, radius, color, alpha) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, radius * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(cx - radius, cy);
+      ctx.lineTo(cx + radius, cy);
+      ctx.moveTo(cx, cy - radius);
+      ctx.lineTo(cx, cy + radius);
+      ctx.stroke();
+
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * 0.55);
+      grad.addColorStop(0, "rgba(255,252,240,0.95)");
+      grad.addColorStop(1, "rgba(255,230,190,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const render = (now) => {
+      const tSec = (now - startTs) / 1000;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const reveal = smoothstep(0, 6.5, tSec) * 1.12;
+      const yaw = Math.sin(tSec * 0.45) * 0.34;
+      const pitch = Math.sin(tSec * 0.3) * 0.08;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+
+      ctx.globalCompositeOperation = "lighter";
+
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        if (p.order > reveal) continue;
+
+        const rx = p.x * cy + p.z * sy;
+        const rz0 = -p.x * sy + p.z * cy;
+        const ry = p.y * cp - rz0 * sp;
+        const rz = p.y * sp + rz0 * cp;
+
+        const dist = 10.6 - rz;
+        if (dist < 1.5) continue;
+        const fov = h * 0.92;
+        const sx = w * 0.5 + (rx / dist) * fov;
+        const syPos = h * 0.52 - (ry / dist) * fov;
+
+        const appear = smoothstep(-0.02, 0.06, reveal - p.order);
+        const twinkle = 0.72 + 0.28 * Math.sin(tSec * 3.8 + p.phase);
+        let pulse = 0;
+        if (p.trail >= 0) {
+          const head = (tSec * 0.16) % 1;
+          const d = Math.min(Math.abs(p.trail - head), 1 - Math.abs(p.trail - head));
+          pulse = 0.7 * Math.exp(-((d / 0.07) ** 2));
+        }
+
+        const sz = (p.size * (10 / dist)) * (0.75 + 0.35 * twinkle + 0.5 * pulse);
+        const alpha = clamp(appear * (0.65 + 0.35 * twinkle + 0.3 * pulse), 0, 1);
+
+        if (p.type === 2) {
+          drawStar(sx, syPos, sz * 1.15, `rgb(${p.r},${p.g},${p.b})`, alpha);
+        } else if (p.type === 1) {
+          const grad = ctx.createRadialGradient(sx, syPos, 0, sx, syPos, sz * 1.6);
+          grad.addColorStop(0, `rgba(${p.r},${p.g},${p.b},${alpha * 0.38})`);
+          grad.addColorStop(1, `rgba(${p.r},${p.g},${p.b},0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(sx, syPos, sz * 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = `rgba(${p.r},${p.g},${p.b},${alpha})`;
+          ctx.beginPath();
+          ctx.arc(sx, syPos, Math.max(0.8, sz * 0.42), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.globalCompositeOperation = "source-over";
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  return (
+    <div className="pbs-bouquet-wrap" aria-label="3D sparkling flower bouquet animation">
+      <canvas ref={canvasRef} width={440} height={500} className="pbs-bouquet-canvas" />
+    </div>
+  );
+}
 
 function CloudSvg({ className }) {
   return (
@@ -163,7 +552,7 @@ function ScratchNoteCanvas({ onRevealed }) {
     revealedRef.current = false;
     paintGoldFoil();
   }, [paintGoldFoil]);
-  
+
   const checkScratchProgress = () => {
     if (revealedRef.current) return;
     const canvas = canvasRef.current;
@@ -228,15 +617,13 @@ function ScratchNoteCanvas({ onRevealed }) {
 }
 
 export default function BalloonScratchSurprise({ onFinish, onNext, onComplete }) {
-  // "pop" -> "scratch" -> "deck"
   const [phase, setPhase] = useState("pop");
   const [poppedIds, setPoppedIds] = useState([]);
   const [flyAwayIds, setFlyAwayIds] = useState([]);
   const [noteRevealed, setNoteRevealed] = useState(false);
 
-  // Stacked A-Z deckle-edge notes state
   const [cardIndex, setCardIndex] = useState(0);
-  const [swipeDir, setSwipeDir] = useState(null); // "left" | "right" | null
+  const [swipeDir, setSwipeDir] = useState(null);
   const dragStartXRef = useRef(null);
 
   const balloons = Array.from({ length: BALLOON_COUNT }, (_, idx) => {
@@ -251,6 +638,7 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
   });
 
   const allPopped = poppedIds.length === BALLOON_COUNT;
+  const reachedLastCard = cardIndex === AZ_NOTES.length - 1;
 
   const handlePopBalloon = (id) => {
     if (poppedIds.includes(id)) return;
@@ -263,15 +651,15 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
   };
 
   const advanceCard = (dir = "right") => {
-    if (swipeDir) return;
+    if (swipeDir || reachedLastCard) return;
     setSwipeDir(dir);
     setTimeout(() => {
-      setCardIndex((prev) => (prev + 1 < AZ_NOTES.length ? prev + 1 : 0));
+      setCardIndex((prev) => (prev + 1 < AZ_NOTES.length ? prev + 1 : prev));
       setSwipeDir(null);
     }, 340);
   };
 
-  const handleFinishAction = () => {
+  const handleNextAction = () => {
     if (typeof onFinish === "function") return onFinish();
     if (typeof onNext === "function") return onNext();
     if (typeof onComplete === "function") return onComplete();
@@ -352,7 +740,6 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           color: rgba(235, 224, 198, 0.78);
         }
 
-        /* Panda with clouds on both sides */
         .pbs-panda-stage {
           position: relative;
           width: 310px;
@@ -444,7 +831,6 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           color: rgba(235, 224, 198, 0.72);
         }
 
-        /* Balloon panel pushed down into the lower marked region */
         .pbs-balloons-panel {
           margin-top: 84px;
           width: 100%;
@@ -566,12 +952,11 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           transition: opacity 0.45s ease;
         }
 
-        /* Video-style stacked deckle-edge A-Z note cards */
         .pbs-deck-stage {
           position: relative;
           width: min(92vw, 370px);
-          height: 310px;
-          margin-top: 24px;
+          height: 290px;
+          margin-top: 16px;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -580,18 +965,18 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
         .pbs-deck-card {
           position: absolute;
           width: 100%;
-          min-height: 256px;
-          padding: 26px 24px 24px;
+          min-height: 244px;
+          padding: 24px 22px 22px;
           box-sizing: border-box;
           background:
-            radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.92), transparent 60%),
-            linear-gradient(165deg, #fbf6eb 0%, #f1e5cf 100%);
+            radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.96), transparent 62%),
+            linear-gradient(168deg, #fdfaf2 0%, #f5ede0 100%);
           color: #241d19;
-          border-radius: 10px 14px 12px 16px;
+          border-radius: 18px;
           box-shadow:
             0 18px 36px rgba(0, 0, 0, 0.55),
-            inset 0 0 26px rgba(145, 108, 66, 0.2);
-          border: 1px solid rgba(176, 134, 84, 0.45);
+            inset 0 0 18px rgba(170, 142, 102, 0.14);
+          border: 1px solid rgba(220, 198, 162, 0.55);
           cursor: pointer;
           touch-action: pan-y;
           transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.34s ease;
@@ -600,6 +985,15 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           align-items: center;
           justify-content: center;
           text-align: center;
+        }
+
+        .pbs-deck-flower {
+          position: absolute;
+          top: 14px;
+          right: 16px;
+          font-size: 1.25rem;
+          line-height: 1;
+          pointer-events: none;
         }
 
         .pbs-deck-card.is-top.swipe-right {
@@ -621,18 +1015,18 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
         }
 
         .pbs-deck-word {
-          margin: 2px 0 12px;
+          margin: 2px 0 10px;
           font-family: "Caveat", cursive;
           font-size: 1.95rem;
           font-weight: 700;
-          color: #c8285b;
+          color: #d62b63;
         }
 
         .pbs-deck-text {
-          margin: 0 0 12px;
+          margin: 0 0 10px;
           font-family: "Caveat", cursive;
-          font-size: 1.48rem;
-          line-height: 1.38;
+          font-size: 1.44rem;
+          line-height: 1.36;
           color: #2d2521;
         }
 
@@ -641,14 +1035,26 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           color: #241d19;
         }
 
-        .pbs-deck-footer {
-          margin-top: 14px;
-          display: flex;
-          align-items: center;
-          gap: 14px;
+        .pbs-deck-count {
+          margin-top: 8px;
           font-family: system-ui, -apple-system, sans-serif;
           font-size: 0.82rem;
           color: rgba(245, 223, 156, 0.82);
+        }
+
+        .pbs-bouquet-wrap {
+          margin-top: 6px;
+          width: 100%;
+          display: flex;
+          justify-content: center;
+          pointer-events: none;
+        }
+
+        .pbs-bouquet-canvas {
+          width: min(92vw, 390px);
+          height: auto;
+          display: block;
+          filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.65));
         }
 
         @keyframes pbsFadeUp {
@@ -812,9 +1218,11 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
               {[...visibleStack].reverse().map((card, revIdx) => {
                 const depth = visibleStack.length - 1 - revIdx;
                 const isTop = depth === 0;
-                const rotateDeg = depth === 0 ? -2 : depth === 1 ? 3.5 : -4.5;
-                const offsetY = depth * 11;
-                const offsetX = depth * 5;
+                const rotateDeg = depth === 0 ? -1 : depth === 1 ? 2.5 : -3.5;
+                const offsetY = depth * 10;
+                const offsetX = depth * 4;
+                const cardNumber = AZ_NOTES.findIndex((n) => n.letter === card.letter);
+                const flower = CORNER_FLOWERS[cardNumber % CORNER_FLOWERS.length];
 
                 return (
                   <article
@@ -825,7 +1233,7 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
                     style={{
                       zIndex: 20 - depth,
                       transform: isTop
-                        ? "translate3d(0, 0, 0) rotate(-2deg)"
+                        ? "translate3d(0, 0, 0) rotate(-1deg)"
                         : `translate3d(${offsetX}px, ${offsetY}px, 0) rotate(${rotateDeg}deg) scale(${
                             1 - depth * 0.03
                           })`,
@@ -845,6 +1253,9 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
                       }
                     }}
                   >
+                    <span className="pbs-deck-flower" aria-hidden="true">
+                      {flower}
+                    </span>
                     <span className="pbs-deck-letter">{card.letter}</span>
                     <h3 className="pbs-deck-word">{card.title}</h3>
                     <p className="pbs-deck-text">{card.text}</p>
@@ -856,19 +1267,24 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
               })}
             </div>
 
-            <div className="pbs-deck-footer">
-              <span>
-                Card {cardIndex + 1} of {AZ_NOTES.length}
-              </span>
+            <div className="pbs-deck-count">
+              Card {cardIndex + 1} of {AZ_NOTES.length}
+            </div>
+
+            {/* 3D Sparkling Flower Bouquet starts immediately when entering notes */}
+            <SparklingBouquet3D />
+
+            {/* NEXT button appears under the bouquet only after finishing all 26 cards */}
+            {reachedLastCard && (
               <button
                 type="button"
                 className="pbs-next-btn"
-                style={{ marginTop: 0, padding: "9px 20px", fontSize: "0.8rem" }}
-                onClick={handleFinishAction}
+                style={{ marginTop: 10 }}
+                onClick={handleNextAction}
               >
-                FINISH →
+                NEXT →
               </button>
-            </div>
+            )}
           </>
         )}
       </div>
