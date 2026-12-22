@@ -63,7 +63,7 @@ const AZ_NOTES = [
 ];
 
 // =============================================================================
-// 3D Sparkling Bouquet Canvas (ported from the PyOpenGL script)
+// 3D Sparkling Bouquet Canvas (vivid colorful roses + crisp contrast)
 // =============================================================================
 function SparklingBouquet3D() {
   const canvasRef = useRef(null);
@@ -87,25 +87,27 @@ function SparklingBouquet3D() {
       mix(c1[2], c2[2], t),
     ];
 
-    const C_BURG_DARK = [118, 20, 44];
-    const C_BURG_MID = [199, 61, 92];
-    const C_BURG_BRIGHT = [245, 133, 158];
-    const C_BURG_RIM = [255, 230, 237];
+    // Richer, more colorful rose & wrap palettes so flower shapes read clearly
+    const C_BURG_DARK = [155, 16, 56];
+    const C_BURG_MID = [238, 48, 108];
+    const C_BURG_BRIGHT = [255, 128, 172];
+    const C_BURG_RIM = [255, 224, 236];
 
-    const C_CHAMP_DARK = [132, 104, 76];
-    const C_CHAMP_MID = [214, 191, 163];
-    const C_CHAMP_BRIGHT = [250, 237, 217];
-    const C_CHAMP_RIM = [255, 252, 245];
+    const C_CHAMP_DARK = [184, 126, 56];
+    const C_CHAMP_MID = [255, 198, 118];
+    const C_CHAMP_BRIGHT = [255, 234, 178];
+    const C_CHAMP_RIM = [255, 252, 238];
 
-    const C_WRAP_DARK = [92, 12, 28];
-    const C_WRAP_MID = [189, 46, 76];
-    const C_WRAP_RIM = [255, 199, 214];
+    const C_WRAP_DARK = [110, 14, 42];
+    const C_WRAP_MID = [214, 42, 92];
+    const C_WRAP_RIM = [255, 178, 206];
 
-    const C_GOLD_DEEP = [158, 112, 61];
-    const C_GOLD_WARM = [250, 196, 128];
-    const C_GOLD_BRIGHT = [255, 232, 189];
-    const C_PEARL = [255, 247, 235];
-    const C_TRAIL = [255, 189, 133];
+    const C_GOLD_DEEP = [196, 134, 46];
+    const C_GOLD_WARM = [255, 202, 106];
+    const C_GOLD_BRIGHT = [255, 238, 172];
+    const C_PEARL = [255, 246, 232];
+    const C_LEAF_GOLD = [120, 198, 126];
+    const C_TRAIL = [255, 166, 118];
 
     let seed = 2026;
     const rand = () => {
@@ -123,7 +125,7 @@ function SparklingBouquet3D() {
         size,
         order,
         phase: rand() * Math.PI * 2,
-        type, // 0 dot, 1 glow, 2 star, 3 snow
+        type, // 0 dot, 1 glow, 2 star, 3 petal-core
         trail,
       });
     };
@@ -132,9 +134,9 @@ function SparklingBouquet3D() {
       const len = Math.hypot(dir[0], dir[1], dir[2]) + 1e-8;
       const y = [dir[0] / len, dir[1] / len, dir[2] / len];
       const ref = Math.abs(y[2]) > 0.94 ? [1, 0, 0] : [0, 0, 1];
-      let xx = ref[1] * y[2] - ref[2] * y[1];
-      let xy = ref[2] * y[0] - ref[0] * y[2];
-      let xz = ref[0] * y[1] - ref[1] * y[0];
+      const xx = ref[1] * y[2] - ref[2] * y[1];
+      const xy = ref[2] * y[0] - ref[0] * y[2];
+      const xz = ref[0] * y[1] - ref[1] * y[0];
       const xl = Math.hypot(xx, xy, xz) + 1e-8;
       const x = [xx / xl, xy / xl, xz / xl];
       const z = [
@@ -147,8 +149,8 @@ function SparklingBouquet3D() {
 
     // 1. Pleated Wrapping Paper
     const yWaist = -2.12;
-    for (let i = 0; i < 36; i++) {
-      const ang = (i / 36) * Math.PI * 2;
+    for (let i = 0; i < 38; i++) {
+      const ang = (i / 38) * Math.PI * 2;
       for (let j = 0; j < 14; j++) {
         const s = j / 13;
         const hem = -4.75 + 0.32 * Math.sin(ang) ** 2;
@@ -156,8 +158,8 @@ function SparklingBouquet3D() {
         const r = mix(1.06, 0.34, s ** 0.72) + 0.05 * Math.sin(ang * 12) * (1 - 0.65 * s);
         const pleat = 0.5 + 0.5 * Math.sin(ang * 12);
         const edge = smoothstep(0.1, 0, s);
-        const col = mixCol(mixCol(C_WRAP_DARK, C_WRAP_MID, 0.3 + 0.55 * pleat), C_WRAP_RIM, edge * 0.8);
-        pushPt(r * Math.sin(ang), y, r * Math.cos(ang) * 0.78, col, 2.0 + edge * 1.4, 0.02 + 0.24 * s, 0);
+        const col = mixCol(mixCol(C_WRAP_DARK, C_WRAP_MID, 0.35 + 0.55 * pleat), C_WRAP_RIM, edge * 0.75);
+        pushPt(r * Math.sin(ang), y, r * Math.cos(ang) * 0.78, col, 2.2 + edge * 1.4, 0.02 + 0.24 * s, 0);
       }
     }
     for (const side of [-1, 1]) {
@@ -172,8 +174,8 @@ function SparklingBouquet3D() {
           const y = mix(yWaist + 0.02, topY, s);
           const z = (0.52 + 0.52 * (1 - (u - 0.55) ** 2 * 1.8)) * mix(0.6, 0.94, s) + (side < 0 ? 0.08 : 0);
           const rim = clamp(smoothstep(0.88, 1, s) + smoothstep(0.92, 1, u) * 0.9 + smoothstep(0.06, 0, u) * 0.85, 0, 1);
-          const col = mixCol(mixCol(C_WRAP_DARK, C_WRAP_MID, 0.3 + 0.5 * (0.5 + 0.5 * Math.sin(u * 28))), C_WRAP_RIM, rim * 0.92);
-          pushPt(x, y, z, col, 2.0 + rim * 1.8, 0.16 + 0.16 * s, 0);
+          const col = mixCol(mixCol(C_WRAP_DARK, C_WRAP_MID, 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(u * 28))), C_WRAP_RIM, rim * 0.85);
+          pushPt(x, y, z, col, 2.2 + rim * 1.6, 0.16 + 0.16 * s, 0);
         }
       }
     }
@@ -187,8 +189,8 @@ function SparklingBouquet3D() {
           const lx = side * (0.14 + 1.38 * su ** 0.78);
           const ly = yWaist + 0.5 * Math.sin(u * 2) * 0.55 + k * 0.16 * (0.45 + 0.7 * su);
           const lz = 0.62 + 0.34 * su;
-          const col = k === 0 ? C_GOLD_WARM : C_PEARL;
-          pushPt(lx, ly, lz, col, k === 0 ? 2.1 : 2.9, 0.3, 0);
+          const col = k === 0 ? C_GOLD_WARM : C_GOLD_BRIGHT;
+          pushPt(lx, ly, lz, col, k === 0 ? 2.3 : 2.9, 0.3, 0);
         }
       }
       for (let i = 0; i < 30; i++) {
@@ -196,13 +198,13 @@ function SparklingBouquet3D() {
         const tx = side * mix(0.12, side < 0 ? 1.25 : 0.92, t);
         const ty = yWaist - 0.1 - t * (side < 0 ? 2.2 : 1.7);
         const tz = 0.74 - 0.35 * t + Math.sin(t * Math.PI) * 0.25;
-        pushPt(tx, ty, tz, t > 0.8 ? C_PEARL : C_GOLD_WARM, 2.6, 0.32 + 0.08 * t, 0);
+        pushPt(tx, ty, tz, t > 0.8 ? C_GOLD_BRIGHT : C_GOLD_WARM, 2.7, 0.32 + 0.08 * t, 0);
       }
     }
-    pushPt(0, yWaist, 0.86, C_GOLD_WARM, 18, 0.31, 1);
-    pushPt(0, yWaist, 0.88, C_PEARL, 14, 0.32, 2);
+    pushPt(0, yWaist, 0.86, C_GOLD_WARM, 16, 0.31, 1);
+    pushPt(0, yWaist, 0.88, C_GOLD_BRIGHT, 12, 0.32, 2);
 
-    // 3. Sculptural Jewel-Beaded Roses
+    // 3. Sculptural Jewel-Beaded Roses (saturated petals, controlled rim glow)
     const addRose = (center, dir, scale, isChamp, petals, isBud, ordBase) => {
       const b = basisOf(dir);
       const cDark = isChamp ? C_CHAMP_DARK : C_BURG_DARK;
@@ -210,25 +212,32 @@ function SparklingBouquet3D() {
       const cHi = isChamp ? C_CHAMP_BRIGHT : C_BURG_BRIGHT;
       const cRim = isChamp ? C_CHAMP_RIM : C_BURG_RIM;
 
-      if (!isBud) {
-        pushPt(center[0] + b.y[0] * 0.14 * scale, center[1] + b.y[1] * 0.14 * scale, center[2] + b.y[2] * 0.14 * scale, cHi, 15 * scale, ordBase, 1);
-      }
+      // Soft colored aura behind each rose instead of blinding white
+      pushPt(
+        center[0] + b.y[0] * 0.14 * scale,
+        center[1] + b.y[1] * 0.14 * scale,
+        center[2] + b.y[2] * 0.14 * scale,
+        cMid,
+        12 * scale,
+        ordBase,
+        1
+      );
 
       for (let k = 0; k < petals; k++) {
         const q = k / Math.max(1, petals - 1);
-        const reach = scale * (isBud ? 0.42 + 0.58 * q : 0.28 + 0.78 * q ** 0.92);
-        const lean = ((isBud ? 6 + 30 * q ** 1.1 : 8 + 68 * q ** 1.08) * Math.PI) / 180;
-        const curlAmt = isBud ? 0.22 * q ** 1.3 : 0.58 * q ** 1.15;
-        const span = isBud ? 1.45 - 0.15 * q : 1.18 + 0.34 * q;
-        const ns = isBud ? 5 : 6;
-        const nu = isBud ? 6 : 8;
+        const reach = scale * (isBud ? 0.44 + 0.58 * q : 0.3 + 0.82 * q ** 0.92);
+        const lean = ((isBud ? 8 + 30 * q ** 1.1 : 10 + 70 * q ** 1.08) * Math.PI) / 180;
+        const curlAmt = isBud ? 0.22 * q ** 1.3 : 0.6 * q ** 1.15;
+        const span = isBud ? 1.48 - 0.15 * q : 1.24 + 0.34 * q;
+        const ns = isBud ? 6 : 7;
+        const nu = isBud ? 7 : 9;
 
         for (let si = 0; si < ns; si++) {
           const s = 0.12 + (si / (ns - 1)) * 0.88;
           for (let ui = 0; ui < nu; ui++) {
             const u = -1 + (ui / (nu - 1)) * 2;
             const curl = curlAmt * smoothstep(0.56, 1, s);
-            const edgeShape = 1 - 0.28 * Math.abs(u) ** 2.35;
+            const edgeShape = 1 - 0.26 * Math.abs(u) ** 2.35;
             const cupR = reach * (0.14 + 0.86 * s) * (edgeShape * Math.sin(lean) + 0.22 * curl);
             const cupH = reach * (0.04 + s * edgeShape * Math.cos(lean) - 0.24 * curl * 0.8);
             const ang = GOLDEN_ANGLE * k + u * span * 0.58;
@@ -240,40 +249,50 @@ function SparklingBouquet3D() {
             const wy = center[1] + lx * b.x[1] + ly * b.y[1] + lz * b.z[1];
             const wz = center[2] + lx * b.x[2] + ly * b.y[2] + lz * b.z[2];
 
-            const rim = clamp(smoothstep(0.8, 1, s) + smoothstep(0.86, 1, Math.abs(u)) * 0.7, 0, 1);
-            let col = mixCol(cDark, cMid, clamp(0.18 + 0.56 * s + 0.22 * q, 0, 1));
-            col = mixCol(col, cHi, smoothstep(0.55, 0.95, s) * 0.55);
-            col = mixCol(col, cRim, rim * 0.94);
+            const rim = clamp(smoothstep(0.84, 1, s) + smoothstep(0.88, 1, Math.abs(u)) * 0.55, 0, 1);
+            let col = mixCol(cDark, cMid, clamp(0.2 + 0.58 * s + 0.2 * q, 0, 1));
+            col = mixCol(col, cHi, smoothstep(0.55, 0.95, s) * 0.65);
+            col = mixCol(col, cRim, rim * 0.62);
 
-            pushPt(wx, wy, wz, col, (1.8 + 1.5 * rim) * (0.85 + 0.25 * scale), ordBase + 0.14 * q, 0);
+            pushPt(wx, wy, wz, col, (2.35 + 1.35 * rim) * (0.88 + 0.26 * scale), ordBase + 0.14 * q, 0);
           }
         }
-        if (!isBud && k >= petals - 5 && k % 2 === 0) {
+        if (!isBud && k >= petals - 4 && k % 2 === 0) {
           const ang = GOLDEN_ANGLE * k;
           const r = reach * 0.85 * Math.sin(lean);
           const wx = center[0] + Math.cos(ang) * r * b.x[0] + Math.sin(ang) * r * b.z[0];
           const wy = center[1] + reach * 0.55 * b.y[1];
           const wz = center[2] + Math.cos(ang) * r * b.x[2] + Math.sin(ang) * r * b.z[2];
-          pushPt(wx, wy, wz, cRim, 11 * scale, ordBase + 0.16, 2);
+          pushPt(wx, wy, wz, cHi, 9 * scale, ordBase + 0.16, 2);
         }
       }
     };
 
     const roses = [
-      [[0.0, 0.18, 0.82], [0.0, 0.44, 0.9], 1.15, true, 16, false, 0.34],
-      [[-1.48, 0.94, 0.32], [-0.4, 0.48, 0.78], 1.02, false, 15, false, 0.38],
-      [[0.82, 1.38, 0.26], [0.24, 0.5, 0.83], 1.02, false, 15, false, 0.4],
-      [[-0.78, 2.26, -0.06], [-0.22, 0.58, 0.78], 1.0, true, 15, false, 0.42],
-      [[0.58, 2.86, -0.34], [0.14, 0.62, 0.77], 0.92, false, 14, false, 0.45],
-      [[1.68, 2.14, -0.1], [0.56, 0.46, 0.69], 0.82, true, 13, false, 0.46],
-      [[1.4, 0.36, 0.64], [0.46, 0.42, 0.78], 0.68, false, 12, false, 0.44],
-      [[-0.62, 3.56, -0.28], [-0.18, 0.88, 0.44], 0.46, false, 10, true, 0.5],
-      [[-2.08, 2.66, 0.04], [-0.68, 0.66, 0.32], 0.38, false, 9, true, 0.51],
-      [[2.34, 1.56, 0.08], [0.76, 0.56, 0.32], 0.38, false, 9, true, 0.52],
+      [[0.0, 0.18, 0.82], [0.0, 0.44, 0.9], 1.18, true, 16, false, 0.34],
+      [[-1.48, 0.94, 0.32], [-0.4, 0.48, 0.78], 1.05, false, 15, false, 0.38],
+      [[0.82, 1.38, 0.26], [0.24, 0.5, 0.83], 1.05, false, 15, false, 0.4],
+      [[-0.78, 2.26, -0.06], [-0.22, 0.58, 0.78], 1.04, true, 15, false, 0.42],
+      [[0.58, 2.86, -0.34], [0.14, 0.62, 0.77], 0.96, false, 14, false, 0.45],
+      [[1.68, 2.14, -0.1], [0.56, 0.46, 0.69], 0.86, true, 13, false, 0.46],
+      [[1.4, 0.36, 0.64], [0.46, 0.42, 0.78], 0.72, false, 12, false, 0.44],
+      [[-0.62, 3.56, -0.28], [-0.18, 0.88, 0.44], 0.48, false, 10, true, 0.5],
+      [[-2.08, 2.66, 0.04], [-0.68, 0.66, 0.32], 0.4, false, 9, true, 0.51],
+      [[2.34, 1.56, 0.08], [0.76, 0.56, 0.32], 0.4, false, 9, true, 0.52],
     ];
     roses.forEach((r) => addRose(...r));
 
-    // 4. Baby's breath sprigs
+    // 4. Golden leaves & baby's breath accents
+    const leafSpots = [
+      [-2.0, 1.15, 0.25], [2.05, 1.0, 0.25], [1.2, 3.0, -0.3], [-1.7, 1.85, 0.15],
+    ];
+    leafSpots.forEach(([lx, ly, lz]) => {
+      for (let i = 0; i < 8; i++) {
+        const t = i / 7;
+        pushPt(lx + t * 0.45, ly + Math.sin(t * Math.PI) * 0.22, lz, mixCol(C_GOLD_DEEP, C_LEAF_GOLD, t * 0.5), 3.0, 0.52, 0);
+      }
+    });
+
     const sprigs = [
       [[0.0, 0.9, 0.42], [-0.18, 0.94, 0.26], 1.35],
       [[0.22, 0.86, 0.34], [0.24, 0.94, 0.22], 1.48],
@@ -284,40 +303,23 @@ function SparklingBouquet3D() {
     ];
     sprigs.forEach(([base, dir, h]) => {
       const b = basisOf(dir);
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 5; i++) {
         const phi = i * 1.9 + 0.3;
         const ex = base[0] + b.x[0] * Math.cos(phi) * 0.45 + b.y[0] * h * (0.65 + (i % 2) * 0.35);
         const ey = base[1] + b.x[1] * Math.cos(phi) * 0.45 + b.y[1] * h * (0.65 + (i % 2) * 0.35);
         const ez = base[2] + b.z[2] * Math.sin(phi) * 0.3 + b.y[2] * h * 0.8;
-        pushPt(ex, ey, ez, C_PEARL, 3.2, 0.56, 0);
-        pushPt(ex + 0.05, ey + 0.04, ez, C_GOLD_BRIGHT, 2.8, 0.57, 0);
+        pushPt(ex, ey, ez, C_GOLD_BRIGHT, 2.6, 0.56, 0);
       }
     });
 
     // 5. Spiral-to-Heart Light Trail
     const ctrl = [
-      [-0.55, -5.1, 0.55],
-      [0.35, -4.65, 0.95],
-      [1.35, -4.15, 0.72],
-      [1.82, -3.55, 0.08],
-      [1.1, -2.98, -0.88],
-      [-0.78, -3.22, -1.0],
-      [-2.0, -3.1, -0.22],
-      [-2.58, -2.35, 0.62],
-      [-1.88, -1.5, 1.2],
-      [-0.18, -0.8, 1.44],
-      [1.5, -0.65, 1.18],
-      [2.65, -0.42, 0.6],
-      [3.04, 0.62, -0.02],
-      [2.52, 1.92, -0.58],
-      [2.9, 3.12, -0.3],
-      [2.32, 4.35, -0.05],
-      [1.15, 4.75, 0.14],
-      [0.12, 4.15, -0.18],
-      [-0.95, 4.38, 0.12],
-      [-2.14, 3.88, 0.25],
-      [-2.85, 2.82, 0.02],
-      [-2.52, 1.9, -0.32],
+      [-0.55, -5.1, 0.55], [0.35, -4.65, 0.95], [1.35, -4.15, 0.72], [1.82, -3.55, 0.08],
+      [1.1, -2.98, -0.88], [-0.78, -3.22, -1.0], [-2.0, -3.1, -0.22], [-2.58, -2.35, 0.62],
+      [-1.88, -1.5, 1.2], [-0.18, -0.8, 1.44], [1.5, -0.65, 1.18], [2.65, -0.42, 0.6],
+      [3.04, 0.62, -0.02], [2.52, 1.92, -0.58], [2.9, 3.12, -0.3], [2.32, 4.35, -0.05],
+      [1.15, 4.75, 0.14], [0.12, 4.15, -0.18], [-0.95, 4.38, 0.12], [-2.14, 3.88, 0.25],
+      [-2.85, 2.82, 0.02], [-2.52, 1.9, -0.32],
     ];
     for (let i = 0; i < ctrl.length - 1; i++) {
       const a = ctrl[i];
@@ -328,17 +330,17 @@ function SparklingBouquet3D() {
         const x = mix(a[0], b[0], u);
         const y = mix(a[1], b[1], u);
         const z = mix(a[2], b[2], u);
-        pushPt(x, y, z, C_TRAIL, 2.6, 0.56 + 0.36 * t, 0, t);
-        if (j % 4 === 0) pushPt(x, y, z, C_GOLD_WARM, 9, 0.56 + 0.36 * t, 1, t);
-        if (j === 0) pushPt(x, y, z, C_PEARL, 14, 0.57 + 0.36 * t, 2, t);
+        pushPt(x, y, z, C_TRAIL, 2.4, 0.56 + 0.36 * t, 0, t);
+        if (j % 5 === 0) pushPt(x, y, z, C_GOLD_WARM, 7.5, 0.56 + 0.36 * t, 1, t);
+        if (j === 0) pushPt(x, y, z, C_GOLD_BRIGHT, 11, 0.57 + 0.36 * t, 2, t);
       }
     }
 
-    // 6. Ambient snowflakes & starbursts
+    // 6. Ambient starbursts
     const stars = [
-      [-2.5, 2.7, 0.3, 14], [1.55, 4.65, 0.18, 16], [-1.8, 4.0, 0.28, 15],
-      [2.5, -0.5, 0.72, 14], [-2.4, -0.85, 0.65, 13], [1.95, -1.75, 0.5, 13],
-      [0.0, 5.2, 0.2, 16],
+      [-2.5, 2.7, 0.3, 11], [1.55, 4.65, 0.18, 12], [-1.8, 4.0, 0.28, 12],
+      [2.5, -0.5, 0.72, 11], [-2.4, -0.85, 0.65, 10], [1.95, -1.75, 0.5, 10],
+      [0.0, 5.2, 0.2, 12],
     ];
     stars.forEach(([x, y, z, s]) => pushPt(x, y, z, C_PEARL, s, 0.75, 2));
 
@@ -347,23 +349,15 @@ function SparklingBouquet3D() {
 
     const drawStar = (cx, cy, radius, color, alpha) => {
       ctx.save();
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = alpha * 0.85;
       ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(1, radius * 0.12);
+      ctx.lineWidth = Math.max(0.9, radius * 0.11);
       ctx.beginPath();
       ctx.moveTo(cx - radius, cy);
       ctx.lineTo(cx + radius, cy);
       ctx.moveTo(cx, cy - radius);
       ctx.lineTo(cx, cy + radius);
       ctx.stroke();
-
-      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * 0.55);
-      grad.addColorStop(0, "rgba(255,252,240,0.95)");
-      grad.addColorStop(1, "rgba(255,230,190,0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius * 0.55, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     };
 
@@ -373,14 +367,14 @@ function SparklingBouquet3D() {
       const h = canvas.height;
       ctx.clearRect(0, 0, w, h);
 
-      const reveal = smoothstep(0, 6.5, tSec) * 1.12;
+      const reveal = smoothstep(0, 5.5, tSec) * 1.12;
       const yaw = Math.sin(tSec * 0.45) * 0.34;
       const pitch = Math.sin(tSec * 0.3) * 0.08;
       const cy = Math.cos(yaw), sy = Math.sin(yaw);
       const cp = Math.cos(pitch), sp = Math.sin(pitch);
 
-      ctx.globalCompositeOperation = "lighter";
-
+      // Depth-sort visible points so petals & colors layer cleanly
+      const projected = [];
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
         if (p.order > reveal) continue;
@@ -390,43 +384,52 @@ function SparklingBouquet3D() {
         const ry = p.y * cp - rz0 * sp;
         const rz = p.y * sp + rz0 * cp;
 
-        const dist = 10.6 - rz;
+        const dist = 10.4 - rz;
         if (dist < 1.5) continue;
-        const fov = h * 0.92;
+        const fov = h * 0.94;
         const sx = w * 0.5 + (rx / dist) * fov;
         const syPos = h * 0.52 - (ry / dist) * fov;
 
         const appear = smoothstep(-0.02, 0.06, reveal - p.order);
-        const twinkle = 0.72 + 0.28 * Math.sin(tSec * 3.8 + p.phase);
+        const twinkle = 0.78 + 0.22 * Math.sin(tSec * 3.6 + p.phase);
         let pulse = 0;
         if (p.trail >= 0) {
           const head = (tSec * 0.16) % 1;
           const d = Math.min(Math.abs(p.trail - head), 1 - Math.abs(p.trail - head));
-          pulse = 0.7 * Math.exp(-((d / 0.07) ** 2));
+          pulse = 0.65 * Math.exp(-((d / 0.07) ** 2));
         }
 
-        const sz = (p.size * (10 / dist)) * (0.75 + 0.35 * twinkle + 0.5 * pulse);
-        const alpha = clamp(appear * (0.65 + 0.35 * twinkle + 0.3 * pulse), 0, 1);
+        projected.push({ p, rz, dist, sx, syPos, appear, twinkle, pulse });
+      }
+
+      projected.sort((a, b) => a.rz - b.rz);
+
+      for (let i = 0; i < projected.length; i++) {
+        const { p, dist, sx, syPos, appear, twinkle, pulse } = projected[i];
+        const sz = (p.size * (10 / dist)) * (0.82 + 0.26 * twinkle + 0.38 * pulse);
+        const alpha = clamp(appear * (0.72 + 0.28 * twinkle + 0.22 * pulse), 0, 1);
 
         if (p.type === 2) {
-          drawStar(sx, syPos, sz * 1.15, `rgb(${p.r},${p.g},${p.b})`, alpha);
+          drawStar(sx, syPos, sz * 1.05, `rgb(${p.r},${p.g},${p.b})`, alpha);
         } else if (p.type === 1) {
-          const grad = ctx.createRadialGradient(sx, syPos, 0, sx, syPos, sz * 1.6);
-          grad.addColorStop(0, `rgba(${p.r},${p.g},${p.b},${alpha * 0.38})`);
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          const grad = ctx.createRadialGradient(sx, syPos, 0, sx, syPos, sz * 1.45);
+          grad.addColorStop(0, `rgba(${p.r},${p.g},${p.b},${alpha * 0.22})`);
           grad.addColorStop(1, `rgba(${p.r},${p.g},${p.b},0)`);
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.arc(sx, syPos, sz * 1.6, 0, Math.PI * 2);
+          ctx.arc(sx, syPos, sz * 1.45, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         } else {
           ctx.fillStyle = `rgba(${p.r},${p.g},${p.b},${alpha})`;
           ctx.beginPath();
-          ctx.arc(sx, syPos, Math.max(0.8, sz * 0.42), 0, Math.PI * 2);
+          ctx.arc(sx, syPos, Math.max(1.0, sz * 0.46), 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      ctx.globalCompositeOperation = "source-over";
       rafId = requestAnimationFrame(render);
     };
 
@@ -679,8 +682,8 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
           box-sizing: border-box;
           padding: 26px 16px 56px;
           background:
-            radial-gradient(circle at 50% 16%, rgba(212, 168, 79, 0.14) 0%, transparent 45%),
-            linear-gradient(180deg, #14120f 0%, #0b0a08 100%);
+            radial-gradient(circle at 50% 62%, rgba(255, 92, 146, 0.08) 0%, transparent 48%),
+            linear-gradient(180deg, #08080b 0%, #030304 100%);
           color: #f4ebd2;
           font-family: "Georgia", "Times New Roman", serif;
           display: flex;
@@ -1271,10 +1274,8 @@ export default function BalloonScratchSurprise({ onFinish, onNext, onComplete })
               Card {cardIndex + 1} of {AZ_NOTES.length}
             </div>
 
-            {/* 3D Sparkling Flower Bouquet starts immediately when entering notes */}
             <SparklingBouquet3D />
 
-            {/* NEXT button appears under the bouquet only after finishing all 26 cards */}
             {reachedLastCard && (
               <button
                 type="button"
