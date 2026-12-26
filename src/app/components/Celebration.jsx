@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 const CANDLE_SPECS = [
   { id: 1, x: 0.35, y: 0.21, h: 42 },
   { id: 2, x: 0.43, y: 0.17, h: 46 },
-  { id: 3, x: 0.50, y: 0.14, h: 52 },
+  { id: 3, x: 0.5, y: 0.14, h: 52 },
   { id: 4, x: 0.57, y: 0.18, h: 45 },
   { id: 5, x: 0.64, y: 0.22, h: 41 },
 ];
@@ -118,27 +118,22 @@ function smootherstep(x) {
   const t = clamp(x, 0, 1);
   return t * t * t * (t * (t * 6 - 15) + 10);
 }
-function isPointInPoly(pt, poly) {
-  if (!poly || poly.length < 3) return false;
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i].x, yi = poly[i].y;
-    const xj = poly[j].x, yj = poly[j].y;
-    const intersect =
-      yi > pt.y !== yj > pt.y &&
-      pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-7) + xi;
-    if (intersect) inside = !inside;
-  }
-  return inside;
-}
 
 // ==========================================
 // GIFT 1: 3D BOTANICAL LILY BOUQUET
 // ==========================================
-function v3Add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
-function v3Sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
-function v3Scale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
-function v3Dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function v3Add(a, b) {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+function v3Sub(a, b) {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+function v3Scale(a, s) {
+  return [a[0] * s, a[1] * s, a[2] * s];
+}
+function v3Dot(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
 function v3Cross(a, b) {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
@@ -148,12 +143,22 @@ function v3Norm(a) {
   return [a[0] / l, a[1] / l, a[2] / l];
 }
 function rotX3(ang) {
-  const c = Math.cos(ang), s = Math.sin(ang);
-  return [[1, 0, 0], [0, c, -s], [0, s, c]];
+  const c = Math.cos(ang),
+    s = Math.sin(ang);
+  return [
+    [1, 0, 0],
+    [0, c, -s],
+    [0, s, c],
+  ];
 }
 function rotY3(ang) {
-  const c = Math.cos(ang), s = Math.sin(ang);
-  return [[c, 0, s], [0, 1, 0], [-s, 0, c]];
+  const c = Math.cos(ang),
+    s = Math.sin(ang);
+  return [
+    [c, 0, s],
+    [0, 1, 0],
+    [-s, 0, c],
+  ];
 }
 function mulMat3Vec3(M, v) {
   return [
@@ -163,7 +168,11 @@ function mulMat3Vec3(M, v) {
   ];
 }
 function mulMat3Mat3(A, B) {
-  const out = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  const out = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
       out[r][c] = A[r][0] * B[0][c] + A[r][1] * B[1][c] + A[r][2] * B[2][c];
@@ -227,17 +236,24 @@ function buildLilyBouquetData() {
   const makeTubeElement = (
     kind, p0, p1, p2, p3, rBase, rTip, Nu, Nv, colA, colB, wireT0, wireT1, surfT0, surfT1, wireColor
   ) => {
-    const posArr = [], tanArr = [];
+    const posArr = [],
+      tanArr = [];
     for (let i = 0; i < Nu; i++) {
       const ev = evalCubicBezier3(p0, p1, p2, p3, i / (Nu - 1));
       posArr.push(ev.pos);
       tanArr.push(ev.tan);
     }
     const { N1, N2 } = computeBishopFrame3(tanArr);
-    const P = [], C = [], uGrid = [], vGrid = [];
+    const P = [],
+      C = [],
+      uGrid = [],
+      vGrid = [];
     for (let i = 0; i < Nu; i++) {
       const u = i / (Nu - 1);
-      const rowP = [], rowC = [], rowU = [], rowV = [];
+      const rowP = [],
+        rowC = [],
+        rowU = [],
+        rowV = [];
       let r = rBase * (1 - u) + rTip * u;
       if (u > 0.9) r *= 1 + 0.25 * smoothstep((u - 0.9) / 0.1);
       for (let j = 0; j < Nv; j++) {
@@ -258,7 +274,10 @@ function buildLilyBouquetData() {
         rowU.push(u);
         rowV.push(v);
       }
-      P.push(rowP); C.push(rowC); uGrid.push(rowU); vGrid.push(rowV);
+      P.push(rowP);
+      C.push(rowC);
+      uGrid.push(rowU);
+      vGrid.push(rowV);
     }
     elements.push({
       kind, P, PClosed: null, C, uGrid, vGrid, wireT0, wireT1, surfT0, surfT1,
@@ -301,15 +320,22 @@ function buildLilyBouquetData() {
   leavesSpec.forEach(([sIdx, uIdx, az, length, width, archDrop, twist, dly]) => {
     const origin = stemCurves[sIdx].posArr[Math.min(uIdx, stemCurves[sIdx].posArr.length - 1)];
     const rot = rotY3(az);
-    const Nu = 24, Nv = 11;
-    const P = [], C = [], uGrid = [], vGrid = [];
+    const Nu = 24,
+      Nv = 11;
+    const P = [],
+      C = [],
+      uGrid = [],
+      vGrid = [];
     for (let i = 0; i < Nu; i++) {
       const u = i / (Nu - 1);
       const wProf = width * Math.sin(Math.PI * u ** 0.66) ** 0.92 * (1 - 0.12 * u) + 0.1 * width * (1 - u) ** 3;
       const reach = length * (0.9 * u + 0.1 * Math.sin(0.5 * Math.PI * u));
       const elev = length * (0.46 * u - archDrop * u ** 2.1);
       const twAng = twist * u ** 1.35;
-      const rowP = [], rowC = [], rowU = [], rowV = [];
+      const rowP = [],
+        rowC = [],
+        rowU = [],
+        rowV = [];
       for (let j = 0; j < Nv; j++) {
         const v = -1 + (2 * j) / (Nv - 1);
         const fold = 0.055 * width * Math.abs(v) ** 1.35 * (1 - 0.45 * u) - 0.025 * width * v ** 4;
@@ -323,9 +349,13 @@ function buildLilyBouquetData() {
           (1 - edge) * 0.45 + edge * 0.27 + midrib * 0.18,
           (1 - edge) * 0.19 + edge * 0.12 + midrib * 0.09,
         ]);
-        rowU.push(u); rowV.push(v);
+        rowU.push(u);
+        rowV.push(v);
       }
-      P.push(rowP); C.push(rowC); uGrid.push(rowU); vGrid.push(rowV);
+      P.push(rowP);
+      C.push(rowC);
+      uGrid.push(rowU);
+      vGrid.push(rowV);
     }
     elements.push({
       kind: "leaf", P, PClosed: null, C, uGrid, vGrid,
@@ -342,7 +372,8 @@ function buildLilyBouquetData() {
   ];
 
   const makeTepal = (center, basis, azimuth, isInner, scale, openness, variant, wt0, wt1, st0, st1) => {
-    const Nu = 42, Nv = 21;
+    const Nu = 42,
+      Nv = 21;
     const wMax = (isInner ? 0.46 : 0.39) * scale;
     const length = (isInner ? 1.26 : 1.24) * scale;
     const buildSurf = (openFactor) => {
@@ -350,23 +381,30 @@ function buildLilyBouquetData() {
       const thetaFlare = (isInner ? 0.74 : 0.88) * openFactor + 0.14;
       const thetaRecurve = (isInner ? 1.55 : 1.72) * openFactor ** 1.18;
       const ds = length / (Nu - 1);
-      const rMid = new Array(Nu).fill(0), yMid = new Array(Nu).fill(0), angles = new Array(Nu).fill(0);
+      const rMid = new Array(Nu).fill(0),
+        yMid = new Array(Nu).fill(0),
+        angles = new Array(Nu).fill(0);
       rMid[0] = (isInner ? 0.036 : 0.078) * scale;
       yMid[0] = (isInner ? 0.035 : 0.0) * scale;
       for (let i = 0; i < Nu; i++) {
         const u = i / (Nu - 1);
-        angles[i] = thetaBase + thetaFlare * smoothstep((u - 0.04) / 0.54) + (thetaRecurve - thetaFlare) * smoothstep((u - 0.42) / 0.58) ** 1.25;
+        angles[i] =
+          thetaBase +
+          thetaFlare * smoothstep((u - 0.04) / 0.54) +
+          (thetaRecurve - thetaFlare) * smoothstep((u - 0.42) / 0.58) ** 1.25;
         if (i > 0) {
           const aMid = 0.5 * (angles[i - 1] + angles[i]);
           rMid[i] = rMid[i - 1] + ds * Math.sin(aMid);
           yMid[i] = yMid[i - 1] + ds * Math.cos(aMid);
         }
       }
-      const ca = Math.cos(azimuth), sa = Math.sin(azimuth);
+      const ca = Math.cos(azimuth),
+        sa = Math.sin(azimuth);
       const gridP = [];
       for (let i = 0; i < Nu; i++) {
         const u = i / (Nu - 1);
-        const outR = Math.cos(angles[i]), outY = -Math.sin(angles[i]);
+        const outR = Math.cos(angles[i]),
+          outY = -Math.sin(angles[i]);
         const wProf = wMax * Math.sin(Math.PI * u ** 0.58) ** 0.72 * (1 - 0.12 * u ** 3) + 0.055 * scale * (1 - u) ** 2.6;
         const cylBlend = 1 - 0.55 * smoothstep((u - 0.35) / 0.5);
         const wrapR = rMid[i] + 0.16 * scale;
@@ -393,10 +431,14 @@ function buildLilyBouquetData() {
     const PClosed = buildSurf(Math.max(0.28, openness * 0.45));
     const cDeep = variant === "stargazer" ? [0.74, 0.08, 0.31] : variant === "soft_rose" ? [0.82, 0.18, 0.42] : [0.85, 0.28, 0.48];
     const cBlush = variant === "stargazer" ? [0.93, 0.38, 0.58] : variant === "soft_rose" ? [0.95, 0.54, 0.69] : [0.96, 0.66, 0.77];
-    const C = [], uGrid = [], vGrid = [];
+    const C = [],
+      uGrid = [],
+      vGrid = [];
     for (let i = 0; i < Nu; i++) {
       const u = i / (Nu - 1);
-      const rowC = [], rowU = [], rowV = [];
+      const rowC = [],
+        rowU = [],
+        rowV = [];
       for (let j = 0; j < Nv; j++) {
         const v = -1 + (2 * j) / (Nv - 1);
         const flushM = smoothstep((u - 0.05) / 0.15) * (1 - smoothstep((u - 0.48) / 0.38)) * (1 - smoothstep((Math.abs(v) - 0.32) / 0.46));
@@ -405,9 +447,13 @@ function buildLilyBouquetData() {
         let col = [0.99 * (1 - flushM) + cBlush[0] * flushM, 0.97 * (1 - flushM) + cBlush[1] * flushM, 0.96 * (1 - flushM) + cBlush[2] * flushM];
         col = [col[0] * (1 - 0.85 * coreM) + cDeep[0] * 0.85 * coreM, col[1] * (1 - 0.85 * coreM) + cDeep[1] * 0.85 * coreM, col[2] * (1 - 0.85 * coreM) + cDeep[2] * 0.85 * coreM];
         col = [col[0] * (1 - 0.9 * nectarM) + 0.38 * 0.9 * nectarM, col[1] * (1 - 0.9 * nectarM) + 0.68 * 0.9 * nectarM, col[2] * (1 - 0.9 * nectarM) + 0.18 * 0.9 * nectarM];
-        rowC.push(col); rowU.push(u); rowV.push(v);
+        rowC.push(col);
+        rowU.push(u);
+        rowV.push(v);
       }
-      C.push(rowC); uGrid.push(rowU); vGrid.push(rowV);
+      C.push(rowC);
+      uGrid.push(rowU);
+      vGrid.push(rowV);
     }
     elements.push({
       kind: "petal", P, PClosed, C, uGrid, vGrid, wireT0: wt0, wireT1: wt1, surfT0: st0, surfT1: st1,
@@ -431,7 +477,8 @@ function buildLilyBouquetData() {
     );
     for (let k = 0; k < 6; k++) {
       const az = (k * Math.PI) / 3 + 0.26;
-      const ca = Math.cos(az), sa = Math.sin(az);
+      const ca = Math.cos(az),
+        sa = Math.sin(az);
       const flare = (0.27 + 0.03 * (k % 2)) * f.scale;
       const hTip = (0.88 + 0.04 * (k % 3)) * f.scale;
       const fp0 = v3Add(f.center, mulMat3Vec3(basis, [0.028 * f.scale * ca, 0.02 * f.scale, 0.028 * f.scale * sa]));
@@ -460,12 +507,15 @@ function buildLilyBouquetData() {
 function LilyBouquetCanvas({ replayKey }) {
   const canvasRef = useRef(null);
   useEffect(() => {
-    let rafId, cancelled = false;
+    let rafId,
+      cancelled = false;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
-    const w = 360, h = 460;
-    canvas.width = w; canvas.height = h;
+    const w = 360,
+      h = 460;
+    canvas.width = w;
+    canvas.height = h;
     const elements = buildLilyBouquetData();
     const bloomDuration = 10.5;
     const t0 = performance.now();
@@ -481,8 +531,11 @@ function LilyBouquetCanvas({ replayKey }) {
       const pAll = t / bloomDuration;
       const settleTime = Math.max(0, elapsed - bloomDuration);
       const bgGrad = ctx.createRadialGradient(w * 0.52, h * 0.42, 12, w * 0.5, h * 0.5, w * 0.85);
-      bgGrad.addColorStop(0, "#271b24"); bgGrad.addColorStop(0.55, "#131018"); bgGrad.addColorStop(1, "#07070b");
-      ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, w, h);
+      bgGrad.addColorStop(0, "#271b24");
+      bgGrad.addColorStop(0.55, "#131018");
+      bgGrad.addColorStop(1, "#07070b");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
 
       const baseAzimuth = -0.32 + 0.56 * smootherstep(pAll / 0.78) + 0.22 * Math.sin(Math.max(0, (pAll - 0.72) / 0.28) * Math.PI);
       const baseElevation = 0.06 + 0.1 * smootherstep((pAll - 0.1) / 0.55) - 0.03 * smootherstep((pAll - 0.75) / 0.25);
@@ -499,7 +552,8 @@ function LilyBouquetCanvas({ replayKey }) {
         const zDepth = Math.max(0.2, camDist - rel[2]);
         return { sx: w * 0.5 + (rel[0] / zDepth) * fovScale, sy: h * 0.53 - (rel[1] / zDepth) * fovScale, zDepth };
       };
-      const quads = [], wires = [];
+      const quads = [],
+        wires = [];
       const globalWireAlpha = 1 - smootherstep((t - 9.0) / 1.4);
 
       for (let eIdx = 0; eIdx < elements.length; eIdx++) {
@@ -508,17 +562,21 @@ function LilyBouquetCanvas({ replayKey }) {
         const wProg = smootherstep((t - el.wireT0) / Math.max(0.05, el.wireT1 - el.wireT0));
         const sProg = smootherstep((t - el.surfT0) / Math.max(0.05, el.surfT1 - el.surfT0));
         const bloomT = el.isPetal ? 0.28 + 0.72 * smootherstep((t - el.surfT0) / Math.max(0.2, el.surfT1 - el.surfT0 + 1.5)) : 1.0;
-        const Nu = el.P.length, Nv = el.P[0].length;
-        const projGrid = new Array(Nu), worldGrid = new Array(Nu);
+        const Nu = el.P.length,
+          Nv = el.P[0].length;
+        const projGrid = new Array(Nu),
+          worldGrid = new Array(Nu);
         for (let i = 0; i < Nu; i++) {
-          projGrid[i] = new Array(Nv); worldGrid[i] = new Array(Nv);
+          projGrid[i] = new Array(Nv);
+          worldGrid[i] = new Array(Nv);
           const uFrac = i / Math.max(1, Nu - 1);
           const gentleBreeze = swayAmp * 0.014 * uFrac ** 1.4 * Math.sin(elapsed * 1.6 + eIdx * 0.55 + uFrac * 2.1);
           for (let j = 0; j < Nv; j++) {
             const pFull = el.P[i][j];
             let pPt = el.PClosed && bloomT < 0.999 ? v3Add(v3Scale(el.PClosed[i][j], 1 - bloomT), v3Scale(pFull, bloomT)) : pFull;
             if (gentleBreeze !== 0) pPt = [pPt[0] + gentleBreeze, pPt[1] + gentleBreeze * 0.35, pPt[2] + gentleBreeze * 0.5];
-            worldGrid[i][j] = pPt; projGrid[i][j] = projectPt(pPt);
+            worldGrid[i][j] = pPt;
+            projGrid[i][j] = projectPt(pPt);
           }
         }
         if (sProg > 0.001) {
@@ -528,7 +586,10 @@ function LilyBouquetCanvas({ replayKey }) {
               const vQ = 0.25 * (Math.abs(el.vGrid[i][j]) + Math.abs(el.vGrid[i + 1][j]) + Math.abs(el.vGrid[i + 1][j + 1]) + Math.abs(el.vGrid[i][j + 1]));
               const effU = 0.85 * uQ + 0.15 * vQ;
               if (effU > sProg * 1.03) continue;
-              const p00 = worldGrid[i][j], p10 = worldGrid[i + 1][j], p11 = worldGrid[i + 1][j + 1], p01 = worldGrid[i][j + 1];
+              const p00 = worldGrid[i][j],
+                p10 = worldGrid[i + 1][j],
+                p11 = worldGrid[i + 1][j + 1],
+                p01 = worldGrid[i][j + 1];
               let nCam = mulMat3Vec3(camRot, v3Norm(v3Cross(v3Scale(v3Add(v3Sub(p01, p00), v3Sub(p11, p10)), 0.5), v3Scale(v3Add(v3Sub(p10, p00), v3Sub(p11, p01)), 0.5))));
               if (nCam[2] < 0) nCam = v3Scale(nCam, -1);
               const ndKey = v3Dot(nCam, LKey);
@@ -546,13 +607,18 @@ function LilyBouquetCanvas({ replayKey }) {
                 const distEdge = sProg * 1.03 - effU;
                 if (distEdge >= 0) {
                   const rimGlow = Math.exp(-((distEdge / 0.055) ** 2)) * 0.5;
-                  r += rimGlow; g += rimGlow * 0.86; b += rimGlow * 0.55;
+                  r += rimGlow;
+                  g += rimGlow * 0.86;
+                  b += rimGlow * 0.55;
                 }
               }
               r = clamp((r / (1 + 0.18 * r)) * 1.14, 0, 1);
               g = clamp((g / (1 + 0.18 * g)) * 1.14, 0, 1);
               b = clamp((b / (1 + 0.18 * b)) * 1.14, 0, 1);
-              const q00 = projGrid[i][j], q10 = projGrid[i + 1][j], q11 = projGrid[i + 1][j + 1], q01 = projGrid[i][j + 1];
+              const q00 = projGrid[i][j],
+                q10 = projGrid[i + 1][j],
+                q11 = projGrid[i + 1][j + 1],
+                q01 = projGrid[i][j + 1];
               quads.push({ z: 0.25 * (q00.zDepth + q10.zDepth + q11.zDepth + q01.zDepth), pts: [q00, q10, q11, q01], color: `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})` });
             }
           }
@@ -562,13 +628,21 @@ function LilyBouquetCanvas({ replayKey }) {
           const maxU = Math.max(2, Math.round(wProg * Nu));
           const strokeCol = `rgba(${Math.round(el.wireColor[0] * 255)}, ${Math.round(el.wireColor[1] * 255)}, ${Math.round(el.wireColor[2] * 255)}, ${clamp(wireVis * 0.65, 0.05, 0.8)})`;
           for (let j = 0; j < Nv; j += el.strideV) {
-            const linePts = []; let zSum = 0;
-            for (let i = 0; i < maxU; i++) { linePts.push(projGrid[i][j]); zSum += projGrid[i][j].zDepth; }
+            const linePts = [];
+            let zSum = 0;
+            for (let i = 0; i < maxU; i++) {
+              linePts.push(projGrid[i][j]);
+              zSum += projGrid[i][j].zDepth;
+            }
             wires.push({ z: zSum / maxU - 0.015, pts: linePts, color: strokeCol });
           }
           for (let i = 0; i < maxU; i += el.strideU) {
-            const linePts = []; let zSum = 0;
-            for (let j = 0; j < Nv; j++) { linePts.push(projGrid[i][j]); zSum += projGrid[i][j].zDepth; }
+            const linePts = [];
+            let zSum = 0;
+            for (let j = 0; j < Nv; j++) {
+              linePts.push(projGrid[i][j]);
+              zSum += projGrid[i][j].zDepth;
+            }
             wires.push({ z: zSum / Nv - 0.015, pts: linePts, color: strokeCol });
           }
         }
@@ -576,20 +650,33 @@ function LilyBouquetCanvas({ replayKey }) {
       quads.sort((a, b) => b.z - a.z);
       for (const q of quads) {
         ctx.beginPath();
-        ctx.moveTo(q.pts[0].sx, q.pts[0].sy); ctx.lineTo(q.pts[1].sx, q.pts[1].sy);
-        ctx.lineTo(q.pts[2].sx, q.pts[2].sy); ctx.lineTo(q.pts[3].sx, q.pts[3].sy);
-        ctx.closePath(); ctx.fillStyle = q.color; ctx.fill(); ctx.strokeStyle = q.color; ctx.lineWidth = 0.65; ctx.stroke();
+        ctx.moveTo(q.pts[0].sx, q.pts[0].sy);
+        ctx.lineTo(q.pts[1].sx, q.pts[1].sy);
+        ctx.lineTo(q.pts[2].sx, q.pts[2].sy);
+        ctx.lineTo(q.pts[3].sx, q.pts[3].sy);
+        ctx.closePath();
+        ctx.fillStyle = q.color;
+        ctx.fill();
+        ctx.strokeStyle = q.color;
+        ctx.lineWidth = 0.65;
+        ctx.stroke();
       }
       for (const wrLine of wires) {
         if (wrLine.pts.length < 2) continue;
-        ctx.beginPath(); ctx.moveTo(wrLine.pts[0].sx, wrLine.pts[0].sy);
+        ctx.beginPath();
+        ctx.moveTo(wrLine.pts[0].sx, wrLine.pts[0].sy);
         for (let k = 1; k < wrLine.pts.length; k++) ctx.lineTo(wrLine.pts[k].sx, wrLine.pts[k].sy);
-        ctx.strokeStyle = wrLine.color; ctx.lineWidth = 0.9; ctx.stroke();
+        ctx.strokeStyle = wrLine.color;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
       }
       rafId = requestAnimationFrame(renderFrame);
     };
     rafId = requestAnimationFrame(renderFrame);
-    return () => { cancelled = true; cancelAnimationFrame(rafId); };
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
   }, [replayKey]);
 
   return (
@@ -623,9 +710,12 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         if (!AudioCtx) return null;
         const ctx = new AudioCtx();
         const comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -16; comp.ratio.value = 6;
-        const master = ctx.createGain(); master.gain.value = 0.65;
-        master.connect(comp); comp.connect(ctx.destination);
+        comp.threshold.value = -16;
+        comp.ratio.value = 6;
+        const master = ctx.createGain();
+        master.gain.value = 0.65;
+        master.connect(comp);
+        comp.connect(ctx.destination);
         const len = ctx.sampleRate * 2;
         const buf = ctx.createBuffer(1, len, ctx.sampleRate);
         const ch = buf.getChannelData(0);
@@ -634,7 +724,9 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
       if (audioRef.current.ctx.state === "suspended") audioRef.current.ctx.resume().catch(() => {});
       return audioRef.current;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, []);
 
   const playAutoLaunchSound = useCallback((normX) => {
@@ -643,21 +735,39 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     const { ctx, master, noiseBuf } = au;
     const now = ctx.currentTime;
     const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (panner) { panner.pan.value = clamp((normX - 0.5) * 1.8, -1, 1); panner.connect(master); }
+    if (panner) {
+      panner.pan.value = clamp((normX - 0.5) * 1.8, -1, 1);
+      panner.connect(master);
+    }
     const dest = panner || master;
     if (Math.random() < 0.55) {
-      const osc = ctx.createOscillator(), g = ctx.createGain();
+      const osc = ctx.createOscillator(),
+        g = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(750 + Math.random() * 250, now);
       osc.frequency.exponentialRampToValueAtTime(1900 + Math.random() * 750, now + 0.9);
-      g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.032, now + 0.1); g.gain.exponentialRampToValueAtTime(0.0005, now + 0.95);
-      osc.connect(g); g.connect(dest); osc.start(now); osc.stop(now + 0.96);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.032, now + 0.1);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.95);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(now);
+      osc.stop(now + 0.96);
     }
-    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
-    const bpf = ctx.createBiquadFilter(); bpf.type = "bandpass";
-    bpf.frequency.setValueAtTime(2500, now); bpf.frequency.exponentialRampToValueAtTime(4800, now + 0.85);
-    const hg = ctx.createGain(); hg.gain.setValueAtTime(0.045, now); hg.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
-    src.connect(bpf); bpf.connect(hg); hg.connect(dest); src.start(now); src.stop(now + 0.92);
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const bpf = ctx.createBiquadFilter();
+    bpf.type = "bandpass";
+    bpf.frequency.setValueAtTime(2500, now);
+    bpf.frequency.exponentialRampToValueAtTime(4800, now + 0.85);
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(0.045, now);
+    hg.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+    src.connect(bpf);
+    bpf.connect(hg);
+    hg.connect(dest);
+    src.start(now);
+    src.stop(now + 0.92);
   }, [initOrResumeAudio]);
 
   const playAutoBurstSound = useCallback((normX, normY, isWillow) => {
@@ -666,25 +776,54 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     const { ctx, master, noiseBuf } = au;
     const tStart = ctx.currentTime + 0.04 + (1 - normY) * 0.15;
     const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (panner) { panner.pan.value = clamp((normX - 0.5) * 1.8, -1, 1); panner.connect(master); }
+    if (panner) {
+      panner.pan.value = clamp((normX - 0.5) * 1.8, -1, 1);
+      panner.connect(master);
+    }
     const dest = panner || master;
-    const thump = ctx.createOscillator(), tg = ctx.createGain();
-    thump.type = "sine"; thump.frequency.setValueAtTime(95, tStart); thump.frequency.exponentialRampToValueAtTime(38, tStart + 0.42);
-    tg.gain.setValueAtTime(0.24, tStart); tg.gain.exponentialRampToValueAtTime(0.001, tStart + 0.44);
-    thump.connect(tg); tg.connect(dest); thump.start(tStart); thump.stop(tStart + 0.45);
-    const rSrc = ctx.createBufferSource(); rSrc.buffer = noiseBuf;
-    const lpf = ctx.createBiquadFilter(); lpf.type = "lowpass"; lpf.frequency.setValueAtTime(1200, tStart); lpf.frequency.exponentialRampToValueAtTime(160, tStart + 1.3);
-    const rg = ctx.createGain(); rg.gain.setValueAtTime(0.2, tStart); rg.gain.exponentialRampToValueAtTime(0.001, tStart + 1.4);
-    rSrc.connect(lpf); lpf.connect(rg); rg.connect(dest); rSrc.start(tStart); rSrc.stop(tStart + 1.42);
+    const thump = ctx.createOscillator(),
+      tg = ctx.createGain();
+    thump.type = "sine";
+    thump.frequency.setValueAtTime(95, tStart);
+    thump.frequency.exponentialRampToValueAtTime(38, tStart + 0.42);
+    tg.gain.setValueAtTime(0.24, tStart);
+    tg.gain.exponentialRampToValueAtTime(0.001, tStart + 0.44);
+    thump.connect(tg);
+    tg.connect(dest);
+    thump.start(tStart);
+    thump.stop(tStart + 0.45);
+    const rSrc = ctx.createBufferSource();
+    rSrc.buffer = noiseBuf;
+    const lpf = ctx.createBiquadFilter();
+    lpf.type = "lowpass";
+    lpf.frequency.setValueAtTime(1200, tStart);
+    lpf.frequency.exponentialRampToValueAtTime(160, tStart + 1.3);
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.2, tStart);
+    rg.gain.exponentialRampToValueAtTime(0.001, tStart + 1.4);
+    rSrc.connect(lpf);
+    lpf.connect(rg);
+    rg.connect(dest);
+    rSrc.start(tStart);
+    rSrc.stop(tStart + 1.42);
     if (isWillow || Math.random() < 0.35) {
       const popCount = 24 + Math.floor(Math.random() * 24);
       const popStart = tStart + (isWillow ? 1.3 : 0.75);
       for (let p = 0; p < popCount; p++) {
-        const pt = popStart + Math.random() * 1.0, dur = 0.012 + Math.random() * 0.018;
-        const pSrc = ctx.createBufferSource(); pSrc.buffer = noiseBuf;
-        const pHpf = ctx.createBiquadFilter(); pHpf.type = "highpass"; pHpf.frequency.value = 2400;
-        const pg = ctx.createGain(); pg.gain.setValueAtTime(0.08, pt); pg.gain.exponentialRampToValueAtTime(0.001, pt + dur);
-        pSrc.connect(pHpf); pHpf.connect(pg); pg.connect(dest); pSrc.start(pt, Math.random() * 1.5, dur + 0.01);
+        const pt = popStart + Math.random() * 1.0,
+          dur = 0.012 + Math.random() * 0.018;
+        const pSrc = ctx.createBufferSource();
+        pSrc.buffer = noiseBuf;
+        const pHpf = ctx.createBiquadFilter();
+        pHpf.type = "highpass";
+        pHpf.frequency.value = 2400;
+        const pg = ctx.createGain();
+        pg.gain.setValueAtTime(0.08, pt);
+        pg.gain.exponentialRampToValueAtTime(0.001, pt + dur);
+        pSrc.connect(pHpf);
+        pHpf.connect(pg);
+        pg.connect(dest);
+        pSrc.start(pt, Math.random() * 1.5, dur + 0.01);
       }
     }
   }, [initOrResumeAudio]);
@@ -701,19 +840,24 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
 
   const buildSkyline = useCallback((W, H, dpr) => {
     const off = document.createElement("canvas");
-    off.width = Math.max(1, Math.floor(W * dpr)); off.height = Math.max(1, Math.floor(H * dpr));
-    const ctx = off.getContext("2d"); ctx.scale(dpr, dpr);
+    off.width = Math.max(1, Math.floor(W * dpr));
+    off.height = Math.max(1, Math.floor(H * dpr));
+    const ctx = off.getContext("2d");
+    ctx.scale(dpr, dpr);
     const horizon = H * 0.965;
     const glowGrad = ctx.createLinearGradient(0, H * 0.8, 0, horizon);
-    glowGrad.addColorStop(0, "rgba(70, 35, 90, 0)"); glowGrad.addColorStop(1, "rgba(90, 45, 80, 0.45)");
-    ctx.fillStyle = glowGrad; ctx.fillRect(0, H * 0.8, W, horizon - H * 0.8);
+    glowGrad.addColorStop(0, "rgba(70, 35, 90, 0)");
+    glowGrad.addColorStop(1, "rgba(90, 45, 80, 0.45)");
+    ctx.fillStyle = glowGrad;
+    ctx.fillRect(0, H * 0.8, W, horizon - H * 0.8);
     const wFactor = clamp(W / 1100, 0.45, 1);
     let bx = 0;
     while (bx < W) {
       const bw = (18 + Math.random() * 55) * wFactor;
       const bh = H * (0.03 + Math.random() * Math.random() * (W > H ? 0.1 : 0.07));
       const by = horizon - bh;
-      ctx.fillStyle = "#030306"; ctx.fillRect(bx, by, bw + 0.5, bh);
+      ctx.fillStyle = "#030306";
+      ctx.fillRect(bx, by, bw + 0.5, bh);
       if (Math.random() < 0.12) ctx.fillRect(bx + bw * 0.5 - 1, by - H * 0.025, 2, H * 0.025);
       for (let wy = by + 5; wy < horizon - 5; wy += 7) {
         for (let wx = bx + 4; wx < bx + bw - 4; wx += 6) {
@@ -725,7 +869,8 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       }
       bx += bw;
     }
-    ctx.fillStyle = "#000000"; ctx.fillRect(0, horizon, W, H - horizon + 2);
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, horizon, W, H - horizon + 2);
     return off;
   }, []);
 
@@ -739,9 +884,13 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     const gap = lineCount > 0 ? H * 0.018 : 0;
     const room = horizon - H * (W > H ? 0.12 : 0.09);
 
-    const AW = 360, AH = Math.round(AW * (img.height / Math.max(1, img.width)));
-    const off = document.createElement("canvas"); off.width = AW; off.height = AH;
-    const octx = off.getContext("2d"); octx.drawImage(img, 0, 0, AW, AH);
+    const AW = 360,
+      AH = Math.round(AW * (img.height / Math.max(1, img.width)));
+    const off = document.createElement("canvas");
+    off.width = AW;
+    off.height = AH;
+    const octx = off.getContext("2d");
+    octx.drawImage(img, 0, 0, AW, AH);
     const pixels = octx.getImageData(0, 0, AW, AH).data;
 
     const samples = [];
@@ -759,17 +908,36 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       for (let iter = 0; iter < 10; iter++) {
         const sums = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
         for (const s of samples) {
-          let best = 0, bestD = Infinity;
-          for (let k = 0; k < 4; k++) { const d = Math.hypot(s[0] - centers[k][0], s[1] - centers[k][1], s[2] - centers[k][2]); if (d < bestD) { bestD = d; best = k; } }
-          sums[best][0] += s[0]; sums[best][1] += s[1]; sums[best][2] += s[2]; sums[best][3] += 1;
+          let best = 0,
+            bestD = Infinity;
+          for (let k = 0; k < 4; k++) {
+            const d = Math.hypot(s[0] - centers[k][0], s[1] - centers[k][1], s[2] - centers[k][2]);
+            if (d < bestD) {
+              bestD = d;
+              best = k;
+            }
+          }
+          sums[best][0] += s[0];
+          sums[best][1] += s[1];
+          sums[best][2] += s[2];
+          sums[best][3] += 1;
         }
         for (let k = 0; k < 4; k++) if (sums[k][3] > 0) centers[k] = [sums[k][0] / sums[k][3], sums[k][1] / sums[k][3], sums[k][2] / sums[k][3]];
       }
-      const counts = [0, 0, 0, 0], sampleDists = [];
+      const counts = [0, 0, 0, 0],
+        sampleDists = [];
       for (const s of samples) {
-        let best = 0, bestD = Infinity;
-        for (let k = 0; k < 4; k++) { const d = Math.hypot(s[0] - centers[k][0], s[1] - centers[k][1], s[2] - centers[k][2]); if (d < bestD) { bestD = d; best = k; } }
-        counts[best]++; sampleDists.push(bestD);
+        let best = 0,
+          bestD = Infinity;
+        for (let k = 0; k < 4; k++) {
+          const d = Math.hypot(s[0] - centers[k][0], s[1] - centers[k][1], s[2] - centers[k][2]);
+          if (d < bestD) {
+            bestD = d;
+            best = k;
+          }
+        }
+        counts[best]++;
+        sampleDists.push(bestD);
       }
       const valid = centers.filter((_, k) => counts[k] >= samples.length * 0.1);
       if (valid.length) centers = valid;
@@ -779,79 +947,155 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     const bgDistGrid = new Float32Array(AW * AH);
     for (let i = 0; i < AW * AH; i++) {
       const idx = i * 4;
-      if (pixels[idx + 3] < 128) { bgDistGrid[i] = 0; continue; }
+      if (pixels[idx + 3] < 128) {
+        bgDistGrid[i] = 0;
+        continue;
+      }
       let minD = Infinity;
-      for (const c of centers) { const d = Math.hypot(pixels[idx] - c[0], pixels[idx + 1] - c[1], pixels[idx + 2] - c[2]); if (d < minD) minD = d; }
+      for (const c of centers) {
+        const d = Math.hypot(pixels[idx] - c[0], pixels[idx + 1] - c[1], pixels[idx + 2] - c[2]);
+        if (d < minD) minD = d;
+      }
       bgDistGrid[i] = minD;
     }
-    const isBg = new Uint8Array(AW * AH), queue = new Int32Array(AW * AH);
-    let qHead = 0, qTail = 0;
+    const isBg = new Uint8Array(AW * AH),
+      queue = new Int32Array(AW * AH);
+    let qHead = 0,
+      qTail = 0;
     const pushIfBg = (x, y) => {
       if (x < 0 || x >= AW || y < 0 || y >= AH) return;
-      const p = y * AW + x; if (isBg[p]) return;
-      const ox = (x - AW * 0.5) / (AW * 0.13), oy = (y - AH * 0.42) / (AH * 0.18);
+      const p = y * AW + x;
+      if (isBg[p]) return;
+      const ox = (x - AW * 0.5) / (AW * 0.13),
+        oy = (y - AH * 0.42) / (AH * 0.18);
       if (ox * ox + oy * oy <= 1) return;
-      if (bgDistGrid[p] < tol) { isBg[p] = 1; queue[qTail++] = p; }
-    };
-    for (let x = 0; x < AW; x++) { pushIfBg(x, 0); pushIfBg(x, AH - 1); }
-    for (let y = 0; y < AH; y++) { pushIfBg(0, y); pushIfBg(AW - 1, y); }
-    while (qHead < qTail) {
-      const curr = queue[qHead++], cx = curr % AW, cy = (curr / AW) | 0;
-      pushIfBg(cx - 1, cy); pushIfBg(cx + 1, cy); pushIfBg(cx, cy - 1); pushIfBg(cx, cy + 1);
-    }
-    let fgCount = 0; for (let i = 0; i < AW * AH; i++) if (!isBg[i]) fgCount++;
-    if (fgCount / (AW * AH) < 0.05 || fgCount / (AW * AH) > 0.92) {
-      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
-        const dx = (x - AW * 0.5) / (AW * 0.36), dy = (y - AH * 0.54) / (AH * 0.44);
-        isBg[y * AW + x] = dx * dx + dy * dy <= 1 ? 0 : 1;
+      if (bgDistGrid[p] < tol) {
+        isBg[p] = 1;
+        queue[qTail++] = p;
       }
+    };
+    for (let x = 0; x < AW; x++) {
+      pushIfBg(x, 0);
+      pushIfBg(x, AH - 1);
     }
-    const skinMask = new Uint8Array(AW * AH), lumaArr = new Float32Array(AW * AH), skinLumList = [];
+    for (let y = 0; y < AH; y++) {
+      pushIfBg(0, y);
+      pushIfBg(AW - 1, y);
+    }
+    while (qHead < qTail) {
+      const curr = queue[qHead++],
+        cx = curr % AW,
+        cy = (curr / AW) | 0;
+      pushIfBg(cx - 1, cy);
+      pushIfBg(cx + 1, cy);
+      pushIfBg(cx, cy - 1);
+      pushIfBg(cx, cy + 1);
+    }
+    let fgCount = 0;
+    for (let i = 0; i < AW * AH; i++) if (!isBg[i]) fgCount++;
+    if (fgCount / (AW * AH) < 0.05 || fgCount / (AW * AH) > 0.92) {
+      for (let y = 0; y < AH; y++)
+        for (let x = 0; x < AW; x++) {
+          const dx = (x - AW * 0.5) / (AW * 0.36),
+            dy = (y - AH * 0.54) / (AH * 0.44);
+          isBg[y * AW + x] = dx * dx + dy * dy <= 1 ? 0 : 1;
+        }
+    }
+    const skinMask = new Uint8Array(AW * AH),
+      lumaArr = new Float32Array(AW * AH),
+      skinLumList = [];
     for (let i = 0; i < AW * AH; i++) {
-      const idx = i * 4, r = pixels[idx], g = pixels[idx + 1], b = pixels[idx + 2];
-      const Y = 0.299 * r + 0.587 * g + 0.114 * b; lumaArr[i] = Y / 255;
+      const idx = i * 4,
+        r = pixels[idx],
+        g = pixels[idx + 1],
+        b = pixels[idx + 2];
+      const Y = 0.299 * r + 0.587 * g + 0.114 * b;
+      lumaArr[i] = Y / 255;
       if (isBg[i]) continue;
-      const Cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b, Cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b;
-      if (Y > 30 && Cr > 136 && Cr < 178 && Cb > 80 && Cb < 132 && r > b) { skinMask[i] = 1; skinLumList.push(Y / 255); }
+      const Cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b,
+        Cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b;
+      if (Y > 30 && Cr > 136 && Cr < 178 && Cb > 80 && Cb < 132 && r > b) {
+        skinMask[i] = 1;
+        skinLumList.push(Y / 255);
+      }
     }
     skinLumList.sort((a, b) => a - b);
     const lum90 = skinLumList[Math.floor(skinLumList.length * 0.9)] || 0.65;
-    let faceCx = AW * 0.5, faceCy = AH * 0.38, faceW = AW * 0.34, faceH = faceW * 1.32;
-    let minSx = AW, maxSx = 0, minSy = AH, maxSy = 0, sPts = 0;
-    for (let y = 0; y < Math.floor(AH * 0.65); y++) for (let x = 0; x < AW; x++) {
-      const p = y * AW + x;
-      if (skinMask[p] && lumaArr[p] > lum90 * 0.55) { if (x < minSx) minSx = x; if (x > maxSx) maxSx = x; if (y < minSy) minSy = y; if (y > maxSy) maxSy = y; sPts++; }
-    }
-    if (sPts > 40) { faceCx = (minSx + maxSx) * 0.5; faceW = clamp((maxSx - minSx) * 1.05, AW * 0.22, AW * 0.52); faceH = faceW * 1.32; faceCy = minSy + faceH * 0.46; }
-    const faceRx = faceW * 0.53, faceRy = faceH * 0.53;
-    const subjLums = []; for (let i = 0; i < AW * AH; i++) if (!isBg[i]) subjLums.push(lumaArr[i]);
-    subjLums.sort((a, b) => a - b);
-    const p2 = subjLums[Math.floor(subjLums.length * 0.02)] || 0.05, p98 = subjLums[Math.floor(subjLums.length * 0.985)] || 0.95;
-    const span = Math.max(0.15, p98 - p2);
-    let fR = 0, fG = 0, fB = 0, fL = 0, fCnt = 0;
-    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
-      const dx = (x - faceCx) / (faceRx * 0.55), dy = (y - faceCy) / (faceRy * 0.55);
-      if (dx * dx + dy * dy <= 1) {
-        const p = y * AW + x, idx = p * 4, nl = clamp((lumaArr[p] - p2) / span, 0, 1);
-        fR += pixels[idx]; fG += pixels[idx + 1]; fB += pixels[idx + 2]; fL += nl; fCnt++;
+    let faceCx = AW * 0.5,
+      faceCy = AH * 0.38,
+      faceW = AW * 0.34,
+      faceH = faceW * 1.32;
+    let minSx = AW,
+      maxSx = 0,
+      minSy = AH,
+      maxSy = 0,
+      sPts = 0;
+    for (let y = 0; y < Math.floor(AH * 0.65); y++)
+      for (let x = 0; x < AW; x++) {
+        const p = y * AW + x;
+        if (skinMask[p] && lumaArr[p] > lum90 * 0.55) {
+          if (x < minSx) minSx = x;
+          if (x > maxSx) maxSx = x;
+          if (y < minSy) minSy = y;
+          if (y > maxSy) maxSy = y;
+          sPts++;
+        }
       }
+    if (sPts > 40) {
+      faceCx = (minSx + maxSx) * 0.5;
+      faceW = clamp((maxSx - minSx) * 1.05, AW * 0.22, AW * 0.52);
+      faceH = faceW * 1.32;
+      faceCy = minSy + faceH * 0.46;
     }
+    const faceRx = faceW * 0.53,
+      faceRy = faceH * 0.53;
+    const subjLums = [];
+    for (let i = 0; i < AW * AH; i++) if (!isBg[i]) subjLums.push(lumaArr[i]);
+    subjLums.sort((a, b) => a - b);
+    const p2 = subjLums[Math.floor(subjLums.length * 0.02)] || 0.05,
+      p98 = subjLums[Math.floor(subjLums.length * 0.985)] || 0.95;
+    const span = Math.max(0.15, p98 - p2);
+    let fR = 0,
+      fG = 0,
+      fB = 0,
+      fL = 0,
+      fCnt = 0;
+    for (let y = 0; y < AH; y++)
+      for (let x = 0; x < AW; x++) {
+        const dx = (x - faceCx) / (faceRx * 0.55),
+          dy = (y - faceCy) / (faceRy * 0.55);
+        if (dx * dx + dy * dy <= 1) {
+          const p = y * AW + x,
+            idx = p * 4,
+            nl = clamp((lumaArr[p] - p2) / span, 0, 1);
+          fR += pixels[idx];
+          fG += pixels[idx + 1];
+          fB += pixels[idx + 2];
+          fL += nl;
+          fCnt++;
+        }
+      }
     const FACE_L = Math.max(0.3, fCnt ? fL / fCnt : 0.65);
     const scale = Math.min((W * 0.92) / AW, (room - textH - gap) / AH);
-    const portraitW = AW * scale, portraitH = AH * scale;
+    const portraitW = AW * scale,
+      portraitH = AH * scale;
     const spare = room - portraitH - gap - textH;
     const topY = Math.max(H * 0.02, W > H ? spare - H * 0.03 : spare * 0.35);
     const leftX = (W - portraitW) * 0.5;
     const inBust = (px, py) => px >= 0 && px < AW && py >= 0 && py < AH && !isBg[py * AW + px] && py < AH * 0.985 - AH * 0.06 * ((px - faceCx) / (AW * 0.5)) ** 2;
     const inFaceOval = (px, py) => ((px - faceCx) / faceRx) ** 2 + ((py - faceCy) / faceRy) ** 2 <= 1;
     const sp = clamp(Math.min(portraitW, portraitH) / 66, 4.2, 6.2);
-    const droneTargets = [], cellSize = sp * 0.58, grid = new Map();
+    const droneTargets = [],
+      cellSize = sp * 0.58,
+      grid = new Map();
     const canPlace = (tx, ty, minDist) => {
-      const gx = Math.floor(tx / cellSize), gy = Math.floor(ty / cellSize);
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        const list = grid.get(`${gx + dx},${gy + dy}`);
-        if (list) for (const pt of list) if (Math.hypot(tx - pt.x, ty - pt.y) < minDist) return false;
-      }
+      const gx = Math.floor(tx / cellSize),
+        gy = Math.floor(ty / cellSize);
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const list = grid.get(`${gx + dx},${gy + dy}`);
+          if (list) for (const pt of list) if (Math.hypot(tx - pt.x, ty - pt.y) < minDist) return false;
+        }
       return true;
     };
     const addDrone = (tx, ty, col, isFace, isHair, isEye, alphaMul = 1) => {
@@ -861,11 +1105,17 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
       droneTargets.push({ tx, ty, col, isFace, isHair, isEye, alphaMul, isMoon: false });
     };
     const tintColor = (r, g, b, L, isLine) => {
-      let cr = r * 1.25 + 22, cg = g * 1.25 + 16, cb = b * 1.25 + 20;
+      let cr = r * 1.25 + 22,
+        cg = g * 1.25 + 16,
+        cb = b * 1.25 + 20;
       const mean = (cr + cg + cb) / 3;
-      cr = Math.max(0, mean + (cr - mean) * 1.32); cg = Math.max(0, mean + (cg - mean) * 1.32); cb = Math.max(0, mean + (cb - mean) * 1.32);
+      cr = Math.max(0, mean + (cr - mean) * 1.32);
+      cg = Math.max(0, mean + (cg - mean) * 1.32);
+      cb = Math.max(0, mean + (cb - mean) * 1.32);
       const maxC = Math.max(1, cr, cg, cb);
-      cr = (cr / maxC) * 255; cg = (cg / maxC) * 255; cb = (cb / maxC) * 255;
+      cr = (cr / maxC) * 255;
+      cg = (cg / maxC) * 255;
+      cb = (cb / maxC) * 255;
       if (isLine) return [Math.min(255, Math.round(cr * 0.65 + 64)), Math.min(255, Math.round(cg * 0.65 + 64)), Math.min(255, Math.round(cb * 0.65 + 64))];
       const v = Math.min(1, 0.55 + 0.65 * Math.pow(clamp(L, 0.08, 1), 0.85));
       return [Math.round(cr * v), Math.round(cg * v), Math.round(cb * v)];
@@ -874,9 +1124,12 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     for (let ty = topY; ty < topY + portraitH; ty += sp * 0.866, rowIdx++) {
       const xShift = rowIdx % 2 === 1 ? sp * 0.5 : 0;
       for (let tx = leftX + xShift; tx < leftX + portraitW; tx += sp) {
-        const px = Math.round((tx - leftX) / scale), py = Math.round((ty - topY) / scale);
+        const px = Math.round((tx - leftX) / scale),
+          py = Math.round((ty - topY) / scale);
         if (!inBust(px, py)) continue;
-        const onFace = inFaceOval(px, py), pIdx = py * AW + px, idx = pIdx * 4;
+        const onFace = inFaceOval(px, py),
+          pIdx = py * AW + px,
+          idx = pIdx * 4;
         const L = clamp((lumaArr[pIdx] - p2) / span, 0, 1);
         if (onFace && L < FACE_L * 0.46) {
           const relY = (py - (faceCy - faceRy)) / (faceRy * 2);
@@ -890,45 +1143,64 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
         addDrone(tx, ty, tintColor(pixels[idx], pixels[idx + 1], pixels[idx + 2], L, isHairPt), onFace, isHairPt, false, 0.25 + 0.75 * smoothstep((AH * 0.985 - py) / (AH * 0.16)));
       }
     }
-    const moonCx = leftX + portraitW * 0.22, moonCy = topY + portraitH * 0.22, moonR = Math.max(22, Math.min(W, H) * 0.048), moonStep = Math.max(4.2, sp * 0.76);
-    for (let my = moonCy - moonR; my <= moonCy + moonR; my += moonStep * 0.86) for (let mx = moonCx - moonR; mx <= moonCx + moonR; mx += moonStep) {
-      if (Math.hypot(mx - moonCx, my - moonCy) <= moonR && Math.hypot(mx - (moonCx + moonR * 0.38), my - (moonCy - moonR * 0.14)) >= moonR * 0.82 && canPlace(mx, my, moonStep * 0.7)) {
-        droneTargets.push({ tx: mx, ty: my, col: [255, 240, 185], isFace: false, isHair: false, isEye: false, alphaMul: 1, isMoon: true });
+    const moonCx = leftX + portraitW * 0.22,
+      moonCy = topY + portraitH * 0.22,
+      moonR = Math.max(22, Math.min(W, H) * 0.048),
+      moonStep = Math.max(4.2, sp * 0.76);
+    for (let my = moonCy - moonR; my <= moonCy + moonR; my += moonStep * 0.86)
+      for (let mx = moonCx - moonR; mx <= moonCx + moonR; mx += moonStep) {
+        if (Math.hypot(mx - moonCx, my - moonCy) <= moonR && Math.hypot(mx - (moonCx + moonR * 0.38), my - (moonCy - moonR * 0.14)) >= moonR * 0.82 && canPlace(mx, my, moonStep * 0.7)) {
+          droneTargets.push({ tx: mx, ty: my, col: [255, 240, 185], isFace: false, isHair: false, isEye: false, alphaMul: 1, isMoon: true });
+        }
       }
-    }
     if (lines.length && textH > 0) {
       const baseUnit = singleLineH / 6;
       lines.forEach((lineText, lIdx) => {
-        const cleanLine = lineText.trim(); if (!cleanLine) return;
+        const cleanLine = lineText.trim();
+        if (!cleanLine) return;
         const totalUnits = cleanLine.length * 4 + (cleanLine.length - 1) * 1.6;
         const unit = baseUnit * (totalUnits > (W * 0.88) / Math.max(1, baseUnit) ? ((W * 0.88) / Math.max(1, baseUnit)) / totalUnits : 1);
-        const startX = (W - totalUnits * unit) * 0.5, startY = topY + portraitH + gap + lIdx * (singleLineH + 6), stepLen = 0.74 * unit, placed = [];
+        const startX = (W - totalUnits * unit) * 0.5,
+          startY = topY + portraitH + gap + lIdx * (singleLineH + 6),
+          stepLen = 0.74 * unit,
+          placed = [];
         for (let chIdx = 0; chIdx < cleanLine.length; chIdx++) {
-          const strokes = GLYPHS[cleanLine[chIdx]]; if (!strokes) continue;
+          const strokes = GLYPHS[cleanLine[chIdx]];
+          if (!strokes) continue;
           const ox = startX + chIdx * 5.6 * unit;
-          for (const poly of strokes) for (let p = 0; p < poly.length - 1; p++) {
-            const x0 = ox + poly[p][0] * unit, y0 = startY + poly[p][1] * unit, x1 = ox + poly[p + 1][0] * unit, y1 = startY + poly[p + 1][1] * unit;
-            const steps = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / Math.max(1, stepLen)));
-            for (let k = 0; k <= steps; k++) {
-              const nx = x0 + (x1 - x0) * (k / steps), ny = y0 + (y1 - y0) * (k / steps);
-              if (!placed.some((pt) => Math.hypot(nx - pt.x, ny - pt.y) < stepLen * 0.68)) {
-                placed.push({ x: nx, y: ny });
-                droneTargets.push({ tx: nx, ty: ny, col: lIdx === 1 ? [255, 200, 130] : [255, 165, 195], isFace: false, isHair: false, isEye: false, alphaMul: 1, isMoon: false });
+          for (const poly of strokes)
+            for (let p = 0; p < poly.length - 1; p++) {
+              const x0 = ox + poly[p][0] * unit,
+                y0 = startY + poly[p][1] * unit,
+                x1 = ox + poly[p + 1][0] * unit,
+                y1 = startY + poly[p + 1][1] * unit;
+              const steps = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / Math.max(1, stepLen)));
+              for (let k = 0; k <= steps; k++) {
+                const nx = x0 + (x1 - x0) * (k / steps),
+                  ny = y0 + (y1 - y0) * (k / steps);
+                if (!placed.some((pt) => Math.hypot(nx - pt.x, ny - pt.y) < stepLen * 0.68)) {
+                  placed.push({ x: nx, y: ny });
+                  droneTargets.push({ tx: nx, ty: ny, col: lIdx === 1 ? [255, 200, 130] : [255, 165, 195], isFace: false, isHair: false, isEye: false, alphaMul: 1, isMoon: false });
+                }
               }
             }
-          }
         }
       });
     }
-    const N = droneTargets.length, cols = Math.max(1, Math.ceil(N / 10));
-    [...droneTargets].sort((a, b) => a.tx - b.tx).forEach((d, idx) => {
-      d.lx = W * 0.06 + (Math.floor(idx / 10) / Math.max(1, cols - 1)) * W * 0.88;
-      d.ly = H * 0.975 + (idx % 10) * H * 0.0016;
-      d.stagger = Math.random() * 0.22; d.phase = Math.random() * Math.PI * 2;
-    });
+    const N = droneTargets.length,
+      cols = Math.max(1, Math.ceil(N / 10));
+    [...droneTargets]
+      .sort((a, b) => a.tx - b.tx)
+      .forEach((d, idx) => {
+        d.lx = W * 0.06 + (Math.floor(idx / 10) / Math.max(1, cols - 1)) * W * 0.88;
+        d.ly = H * 0.975 + (idx % 10) * H * 0.0016;
+        d.stagger = Math.random() * 0.22;
+        d.phase = Math.random() * Math.PI * 2;
+      });
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     const spherePts = Array.from({ length: N }, (_, i) => {
-      const y = 1 - (i / Math.max(1, N - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - y * y));
+      const y = 1 - (i / Math.max(1, N - 1)) * 2,
+        rad = Math.sqrt(Math.max(0, 1 - y * y));
       return { sx: Math.cos(goldenAngle * i) * rad, sy: y, sz: Math.sin(goldenAngle * i) * rad };
     });
     const sortedByY = [...droneTargets].sort((a, b) => a.ty - b.ty);
@@ -936,7 +1208,11 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
     for (let start = 0; start < N; start += bandSize) {
       const dBand = sortedByY.slice(start, start + bandSize).sort((a, b) => a.tx - b.tx);
       const sBand = spherePts.slice(start, start + bandSize).sort((a, b) => a.sx - b.sx);
-      for (let i = 0; i < dBand.length; i++) { dBand[i].sx = sBand[i].sx; dBand[i].sy = sBand[i].sy; dBand[i].sz = sBand[i].sz; }
+      for (let i = 0; i < dBand.length; i++) {
+        dBand[i].sx = sBand[i].sx;
+        dBand[i].sy = sBand[i].sy;
+        dBand[i].sz = sBand[i].sz;
+      }
     }
     const blockH = portraitH + gap + textH;
     showStateRef.current.drones = droneTargets;
@@ -947,26 +1223,48 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
 
   useEffect(() => {
     let cancelled = false;
-    const img = new Image(); img.crossOrigin = "anonymous"; img.src = photoSrc;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = photoSrc;
     const handleResize = () => {
       if (cancelled || !canvasRef.current) return;
-      const W = window.innerWidth, H = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvasRef.current.width = Math.floor(W * dpr); canvasRef.current.height = Math.floor(H * dpr);
-      showStateRef.current.width = W; showStateRef.current.height = H; showStateRef.current.dpr = dpr;
+      const W = window.innerWidth,
+        H = window.innerHeight,
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvasRef.current.width = Math.floor(W * dpr);
+      canvasRef.current.height = Math.floor(H * dpr);
+      showStateRef.current.width = W;
+      showStateRef.current.height = H;
+      showStateRef.current.dpr = dpr;
       showStateRef.current.skylineCanvas = buildSkyline(W, H, dpr);
       if (img.complete && img.naturalWidth > 0) buildDroneShowData(img, W, H, droneName);
     };
-    img.onload = () => { if (!cancelled) { handleResize(); showStateRef.current.startTime = performance.now(); } };
+    img.onload = () => {
+      if (!cancelled) {
+        handleResize();
+        showStateRef.current.startTime = performance.now();
+      }
+    };
     window.addEventListener("resize", handleResize);
-    return () => { cancelled = true; window.removeEventListener("resize", handleResize); };
+    return () => {
+      cancelled = true;
+      window.removeEventListener("resize", handleResize);
+    };
   }, [photoSrc, droneName, buildSkyline, buildDroneShowData]);
 
   const launchRocket = useCallback((W, H, pBox) => {
-    const horizon = H * 0.965, pad = Math.min(W, H) * 0.1;
-    let tx = W * (0.04 + Math.random() * 0.92), ty = horizon * (0.08 + Math.random() * 0.65);
+    const horizon = H * 0.965,
+      pad = Math.min(W, H) * 0.1;
+    let tx = W * (0.04 + Math.random() * 0.92),
+      ty = horizon * (0.08 + Math.random() * 0.65);
     for (let attempt = 0; attempt < 30; attempt++) {
-      const cx = W * (0.04 + Math.random() * 0.92), cy = horizon * (0.08 + Math.random() * 0.65);
-      if (!(cx > pBox.x - pad && cx < pBox.x + pBox.w + pad && cy > pBox.y - pad && cy < pBox.y + pBox.h + pad)) { tx = cx; ty = cy; break; }
+      const cx = W * (0.04 + Math.random() * 0.92),
+        cy = horizon * (0.08 + Math.random() * 0.65);
+      if (!(cx > pBox.x - pad && cx < pBox.x + pBox.w + pad && cy > pBox.y - pad && cy < pBox.y + pBox.h + pad)) {
+        tx = cx;
+        ty = cy;
+        break;
+      }
     }
     const sx = tx + (Math.random() - 0.5) * 60;
     showStateRef.current.rockets.push({ sx, sy: horizon, tx, ty, elapsed: 0, dur: 0.9 + Math.random() * 0.6 });
@@ -974,8 +1272,10 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
   }, [playAutoLaunchSound]);
 
   const burstRocket = useCallback((x, y, W, H) => {
-    const count = 110 + Math.floor(Math.random() * 80), baseSpeed = Math.min(W, H) * (0.18 + Math.random() * 0.1);
-    const isRing = Math.random() < 0.3, isWillow = !isRing && Math.random() < 0.18;
+    const count = 110 + Math.floor(Math.random() * 80),
+      baseSpeed = Math.min(W, H) * (0.18 + Math.random() * 0.1);
+    const isRing = Math.random() < 0.3,
+      isWillow = !isRing && Math.random() < 0.18;
     const palettes = [[0, 30], [45, 55], [120, 160], [190, 210], [280, 320], [330, 350]];
     const pal = palettes[Math.floor(Math.random() * palettes.length)];
     const hue = pal[0] + Math.random() * (pal[1] - pal[0]);
@@ -989,64 +1289,123 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
   }, [playAutoBurstSound]);
 
   useEffect(() => {
-    let rafId, prevNow = performance.now();
+    let rafId,
+      prevNow = performance.now();
     const renderLoop = (now) => {
-      const dt = Math.min(0.05, (now - prevNow) / 1000); prevNow = now;
-      const st = showStateRef.current, canvas = canvasRef.current;
-      if (!canvas || !st.width || !st.height) { rafId = requestAnimationFrame(renderLoop); return; }
-      const { width: W, height: H, dpr } = st, ctx = canvas.getContext("2d");
-      ctx.save(); ctx.scale(dpr, dpr);
-      const horizon = H * 0.965, loopT = ((now - st.startTime) / 1000) % 27;
+      const dt = Math.min(0.05, (now - prevNow) / 1000);
+      prevNow = now;
+      const st = showStateRef.current,
+        canvas = canvasRef.current;
+      if (!canvas || !st.width || !st.height) {
+        rafId = requestAnimationFrame(renderLoop);
+        return;
+      }
+      const { width: W, height: H, dpr } = st,
+        ctx = canvas.getContext("2d");
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const horizon = H * 0.965,
+        loopT = ((now - st.startTime) / 1000) % 27;
       const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
-      skyGrad.addColorStop(0, "#010207"); skyGrad.addColorStop(1, "#0a0b1a");
-      ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H);
-      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      skyGrad.addColorStop(0, "#010207");
+      skyGrad.addColorStop(1, "#0a0b1a");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
       if ((now - st.lastLaunchTime) / 1000 > (loopT >= 6 && loopT <= 20 ? 0.35 + Math.random() * 0.45 : 1.0 + Math.random() * 1.1)) {
-        st.lastLaunchTime = now; launchRocket(W, H, st.portraitBox);
+        st.lastLaunchTime = now;
+        launchRocket(W, H, st.portraitBox);
       }
       for (let i = st.rockets.length - 1; i >= 0; i--) {
-        const rk = st.rockets[i]; rk.elapsed += dt; const p = clamp(rk.elapsed / rk.dur, 0, 1), e = 1 - Math.pow(1 - p, 2.2);
-        const rx = rk.sx + (rk.tx - rk.sx) * e, ry = rk.sy + (rk.ty - rk.sy) * e;
+        const rk = st.rockets[i];
+        rk.elapsed += dt;
+        const p = clamp(rk.elapsed / rk.dur, 0, 1),
+          e = 1 - Math.pow(1 - p, 2.2);
+        const rx = rk.sx + (rk.tx - rk.sx) * e,
+          ry = rk.sy + (rk.ty - rk.sy) * e;
         const prevE = 1 - Math.pow(1 - Math.max(0, p - 0.05), 2.2);
-        ctx.beginPath(); ctx.moveTo(rk.sx + (rk.tx - rk.sx) * prevE, rk.sy + (rk.ty - rk.sy) * prevE); ctx.lineTo(rx, ry);
-        ctx.strokeStyle = "rgba(255, 220, 180, 0.8)"; ctx.lineWidth = 2; ctx.stroke();
-        if (p >= 1) { burstRocket(rk.tx, rk.ty, W, H); st.rockets.splice(i, 1); }
+        ctx.beginPath();
+        ctx.moveTo(rk.sx + (rk.tx - rk.sx) * prevE, rk.sy + (rk.ty - rk.sy) * prevE);
+        ctx.lineTo(rx, ry);
+        ctx.strokeStyle = "rgba(255, 220, 180, 0.8)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        if (p >= 1) {
+          burstRocket(rk.tx, rk.ty, W, H);
+          st.rockets.splice(i, 1);
+        }
       }
       for (let i = st.flashes.length - 1; i >= 0; i--) {
-        const fl = st.flashes[i]; fl.life += dt;
-        if (fl.life >= fl.maxLife) { st.flashes.splice(i, 1); continue; }
+        const fl = st.flashes[i];
+        fl.life += dt;
+        if (fl.life >= fl.maxLife) {
+          st.flashes.splice(i, 1);
+          continue;
+        }
         const fg = ctx.createRadialGradient(fl.x, fl.y, 1, fl.x, fl.y, fl.r);
-        fg.addColorStop(0, `rgba(255, 230, 190, ${0.22 * (1 - fl.life / fl.maxLife)})`); fg.addColorStop(1, "rgba(255, 200, 140, 0)");
-        ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2); ctx.fill();
+        fg.addColorStop(0, `rgba(255, 230, 190, ${0.22 * (1 - fl.life / fl.maxLife)})`);
+        fg.addColorStop(1, "rgba(255, 200, 140, 0)");
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
+        ctx.fill();
       }
       const gravity = H * 0.09;
       for (let i = st.sparks.length - 1; i >= 0; i--) {
-        const spk = st.sparks[i]; spk.life += dt;
-        if (spk.life >= spk.maxLife) { st.sparks.splice(i, 1); continue; }
-        const damp = Math.exp(-spk.drag * dt); spk.vx *= damp; spk.vy = spk.vy * damp + gravity * dt; spk.x += spk.vx * dt; spk.y += spk.vy * dt;
+        const spk = st.sparks[i];
+        spk.life += dt;
+        if (spk.life >= spk.maxLife) {
+          st.sparks.splice(i, 1);
+          continue;
+        }
+        const damp = Math.exp(-spk.drag * dt);
+        spk.vx *= damp;
+        spk.vy = spk.vy * damp + gravity * dt;
+        spk.x += spk.vx * dt;
+        spk.y += spk.vy * dt;
         const lifeRatio = spk.life / spk.maxLife;
-        let alpha = Math.pow(1 - lifeRatio, 1.5); if (lifeRatio > 0.6) alpha *= 0.6 + 0.4 * Math.sin(40 * spk.life);
-        ctx.beginPath(); ctx.moveTo(spk.x - spk.vx * 0.07, spk.y - spk.vy * 0.07); ctx.lineTo(spk.x, spk.y);
-        ctx.lineCap = "round"; ctx.lineWidth = 1.8;
-        ctx.strokeStyle = spk.isWillow ? `rgba(255, 200, 120, ${alpha})` : `hsla(${spk.hue}, 100%, 64%, ${alpha})`; ctx.stroke();
+        let alpha = Math.pow(1 - lifeRatio, 1.5);
+        if (lifeRatio > 0.6) alpha *= 0.6 + 0.4 * Math.sin(40 * spk.life);
+        ctx.beginPath();
+        ctx.moveTo(spk.x - spk.vx * 0.07, spk.y - spk.vy * 0.07);
+        ctx.lineTo(spk.x, spk.y);
+        ctx.lineCap = "round";
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = spk.isWillow ? `rgba(255, 200, 120, ${alpha})` : `hsla(${spk.hue}, 100%, 64%, ${alpha})`;
+        ctx.stroke();
       }
       ctx.restore();
 
-      const drones = st.drones, sp = st.sp || 5, dotR = Math.max(1.55, sp * 0.24), globe = st.globe, pBox = st.portraitBox;
+      const drones = st.drones,
+        sp = st.sp || 5,
+        dotR = Math.max(1.55, sp * 0.24),
+        globe = st.globe,
+        pBox = st.portraitBox;
       const rotY = Math.PI * 2 * (smootherstep((loopT - 1.5) / 6.5) + smootherstep((loopT - 19.6) / 6.5));
-      const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
+      const cosR = Math.cos(rotY),
+        sinR = Math.sin(rotY);
       const modT = loopT % 15.5;
       let blinkFactor = 0;
       for (const bt of [1.2, 5.1, 5.45, 9.6, 13.4]) {
         const diff = modT - bt;
-        if (diff >= 0 && diff <= 0.26) { blinkFactor = Math.pow(Math.sin((Math.PI * diff) / 0.26), 0.7); break; }
+        if (diff >= 0 && diff <= 0.26) {
+          blinkFactor = Math.pow(Math.sin((Math.PI * diff) / 0.26), 0.7);
+          break;
+        }
       }
-      const breathScale = 1 + 0.007 * Math.sin((Math.PI * 2 * loopT) / 4.8), breathLift = -0.003 * (pBox.h || 200);
+      const breathScale = 1 + 0.007 * Math.sin((Math.PI * 2 * loopT) / 4.8),
+        breathLift = -0.003 * (pBox.h || 200);
 
       for (const d of drones) {
-        const gx3 = d.sx * cosR - d.sz * sinR, gz3 = d.sx * sinR + d.sz * cosR, persp = 1 / (1.6 - gz3 * 0.5);
-        const gx = globe.cx + gx3 * globe.r * persp * 1.25, gy = globe.cy + d.sy * globe.r * persp * 1.25, globeBright = 0.35 + 0.65 * ((gz3 + 1) * 0.5);
-        let px = d.tx, py = d.ty;
+        const gx3 = d.sx * cosR - d.sz * sinR,
+          gz3 = d.sx * sinR + d.sz * cosR,
+          persp = 1 / (1.6 - gz3 * 0.5);
+        const gx = globe.cx + gx3 * globe.r * persp * 1.25,
+          gy = globe.cy + d.sy * globe.r * persp * 1.25,
+          globeBright = 0.35 + 0.65 * ((gz3 + 1) * 0.5);
+        let px = d.tx,
+          py = d.ty;
         if (loopT >= 4.8 && loopT <= 22.8 && !d.isMoon) {
           px = pBox.faceCx + (px - pBox.faceCx) * breathScale;
           py = pBox.faceCy + pBox.faceRy + (py - (pBox.faceCy + pBox.faceRy)) * breathScale + breathLift;
@@ -1057,21 +1416,50 @@ function DroneShowFullscreen({ initialSrc, initialName, onClose }) {
             py += wgt * 0.6 * Math.sin(1.1 * loopT - d.ty * 0.011 + 1.3);
           }
         }
-        let x = d.lx, y = d.ly, alpha = 0;
+        let x = d.lx,
+          y = d.ly,
+          alpha = 0;
         if (loopT < 1.2) alpha = 0.5 * smootherstep(clamp((loopT - d.stagger * 2.5) / 0.5, 0, 1));
-        else if (loopT < 4.0) { const q = smootherstep(clamp(((loopT - 1.2) / 2.8 - d.stagger) / (1 - d.stagger), 0, 1)); x = d.lx + (gx - d.lx) * q; y = d.ly + (gy - d.ly) * q; alpha = 0.5 + (globeBright - 0.5) * q; }
-        else if (loopT < 4.8) { x = gx; y = gy; alpha = globeBright; }
-        else if (loopT < 8.3) { const q = smootherstep(clamp(((loopT - 4.8) / 3.5 - d.stagger) / (1 - d.stagger), 0, 1)); x = gx + (px - gx) * q; y = gy + (py - gy) * q; alpha = globeBright + (1 - globeBright) * q; }
-        else if (loopT < 19.3) { x = px; y = py; alpha = 1; }
-        else if (loopT < 22.8) { const q = smootherstep(clamp(((loopT - 19.3) / 3.5 - d.stagger) / (1 - d.stagger), 0, 1)); x = px + (gx - px) * q; y = py + (gy - py) * q; alpha = 1 + (globeBright - 1) * q; }
-        else if (loopT < 26.2) { const q = smootherstep(clamp(((loopT - 22.8) / 3.4 - d.stagger) / (1 - d.stagger), 0, 1)); x = gx + (d.lx - gx) * q; y = gy + (d.ly - gy) * q; alpha = globeBright * (1 - q * 0.5); }
-        else alpha = 0.5 * (1 - smootherstep((loopT - 26.0) / 1.0));
+        else if (loopT < 4.0) {
+          const q = smootherstep(clamp(((loopT - 1.2) / 2.8 - d.stagger) / (1 - d.stagger), 0, 1));
+          x = d.lx + (gx - d.lx) * q;
+          y = d.ly + (gy - d.ly) * q;
+          alpha = 0.5 + (globeBright - 0.5) * q;
+        } else if (loopT < 4.8) {
+          x = gx;
+          y = gy;
+          alpha = globeBright;
+        } else if (loopT < 8.3) {
+          const q = smootherstep(clamp(((loopT - 4.8) / 3.5 - d.stagger) / (1 - d.stagger), 0, 1));
+          x = gx + (px - gx) * q;
+          y = gy + (py - gy) * q;
+          alpha = globeBright + (1 - globeBright) * q;
+        } else if (loopT < 19.3) {
+          x = px;
+          y = py;
+          alpha = 1;
+        } else if (loopT < 22.8) {
+          const q = smootherstep(clamp(((loopT - 19.3) / 3.5 - d.stagger) / (1 - d.stagger), 0, 1));
+          x = px + (gx - px) * q;
+          y = py + (gy - py) * q;
+          alpha = 1 + (globeBright - 1) * q;
+        } else if (loopT < 26.2) {
+          const q = smootherstep(clamp(((loopT - 22.8) / 3.4 - d.stagger) / (1 - d.stagger), 0, 1));
+          x = gx + (d.lx - gx) * q;
+          y = gy + (d.ly - gy) * q;
+          alpha = globeBright * (1 - q * 0.5);
+        } else alpha = 0.5 * (1 - smootherstep((loopT - 26.0) / 1.0));
         alpha *= d.isEye ? blinkFactor : d.alphaMul;
         if (alpha <= 0.02) continue;
         const [cr, cg, cb] = d.col;
-        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha})`; ctx.beginPath(); ctx.arc(x, y, dotR, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, dotR, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = `rgba(${Math.round(cr + (255 - cr) * 0.65)}, ${Math.round(cg + (255 - cg) * 0.65)}, ${Math.round(cb + (255 - cb) * 0.65)}, ${alpha})`;
-        ctx.beginPath(); ctx.arc(x, y, dotR * 0.55, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, dotR * 0.55, 0, Math.PI * 2);
+        ctx.fill();
       }
       if (st.skylineCanvas) ctx.drawImage(st.skylineCanvas, 0, 0, W, H);
       ctx.restore();
@@ -1108,70 +1496,121 @@ function LivingPortraitReveal({ src, replayKey }) {
   const pointerRef = useRef({ x: -999, y: -999, active: false });
 
   useEffect(() => {
-    let rafId, cancelled = false;
+    let rafId,
+      cancelled = false;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
-    const w = 360, h = 420;
-    canvas.width = w; canvas.height = h;
-    ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, w, h);
+    const w = 360,
+      h = 420;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, w, h);
 
-    const img = new Image(); img.src = src;
+    const img = new Image();
+    img.src = src;
     img.onload = () => {
       if (cancelled) return;
-      const cols = 78, rows = 90;
-      const off = document.createElement("canvas"); off.width = cols; off.height = rows;
+      const cols = 78,
+        rows = 90;
+      const off = document.createElement("canvas");
+      off.width = cols;
+      off.height = rows;
       const octx = off.getContext("2d");
-      const imgAspect = img.width / img.height, boxAspect = cols / rows;
-      let sx = 0, sy = 0, sw = img.width, sh = img.height;
-      if (imgAspect > boxAspect) { sw = img.height * boxAspect; sx = (img.width - sw) * 0.5; }
-      else { sh = img.width / boxAspect; sy = (img.height - sh) * 0.2; }
+      const imgAspect = img.width / img.height,
+        boxAspect = cols / rows;
+      let sx = 0,
+        sy = 0,
+        sw = img.width,
+        sh = img.height;
+      if (imgAspect > boxAspect) {
+        sw = img.height * boxAspect;
+        sx = (img.width - sw) * 0.5;
+      } else {
+        sh = img.width / boxAspect;
+        sy = (img.height - sh) * 0.2;
+      }
       octx.drawImage(img, sx, sy, sw, sh, 0, 0, cols, rows);
 
       let cells = [];
       try {
         const data = octx.getImageData(0, 0, cols, rows).data;
-        let bgR = 0, bgG = 0, bgB = 0, bgCount = 0;
-        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-          if (r < 4 || r >= rows - 4 || c < 4 || c >= cols - 4) {
-            const idx = (r * cols + c) * 4; bgR += data[idx]; bgG += data[idx + 1]; bgB += data[idx + 2]; bgCount++;
+        let bgR = 0,
+          bgG = 0,
+          bgB = 0,
+          bgCount = 0;
+        for (let r = 0; r < rows; r++)
+          for (let c = 0; c < cols; c++) {
+            if (r < 4 || r >= rows - 4 || c < 4 || c >= cols - 4) {
+              const idx = (r * cols + c) * 4;
+              bgR += data[idx];
+              bgG += data[idx + 1];
+              bgB += data[idx + 2];
+              bgCount++;
+            }
           }
-        }
-        bgR /= Math.max(1, bgCount); bgG /= Math.max(1, bgCount); bgB /= Math.max(1, bgCount);
-        const cellW = w / cols, cellH = h / rows, lumaGrid = new Float32Array(cols * rows);
+        bgR /= Math.max(1, bgCount);
+        bgG /= Math.max(1, bgCount);
+        bgB /= Math.max(1, bgCount);
+        const cellW = w / cols,
+          cellH = h / rows,
+          lumaGrid = new Float32Array(cols * rows);
         for (let i = 0; i < cols * rows; i++) lumaGrid[i] = (data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114) / 255;
-        for (let r = 1; r < rows - 1; r++) for (let c = 1; c < cols - 1; c++) {
-          const i = r * cols + c, idx = i * 4, red = data[idx], green = data[idx + 1], blue = data[idx + 2];
-          if (data[idx + 3] < 45) continue;
-          const nx = c / cols, ny = r / rows, luma = lumaGrid[i];
-          const maxCh = Math.max(red, green, blue), minCh = Math.min(red, green, blue);
-          const saturation = maxCh > 0 ? (maxCh - minCh) / maxCh : 0;
-          const diffFromBg = Math.hypot(red - bgR, green - bgG, blue - bgB);
-          const localDiff = Math.abs(luma - lumaGrid[i - 1]) + Math.abs(luma - lumaGrid[i + 1]) + Math.abs(luma - lumaGrid[i - cols]) + Math.abs(luma - lumaGrid[i + cols]);
-          if ((luma > 0.56 && saturation < 0.24 && localDiff < 0.24) || (saturation < 0.18 && diffFromBg < 44 && localDiff < 0.22) || (nx < 0.24 && saturation < 0.28) || (ny < 0.42 && nx > 0.74 && saturation < 0.25) || (ny > 0.72 && nx < 0.32 && saturation < 0.28)) continue;
-          if (!(saturation >= 0.18 || localDiff >= 0.18 || luma < 0.48)) continue;
-          cells.push({ bx: (c + 0.5) * cellW, by: (r + 0.5) * cellH, ox: (Math.random() - 0.5) * 38, oy: (Math.random() - 0.5) * 38, red, green, blue, luma, phase: Math.random() * Math.PI * 2, delay: Math.min(2.0, ny * 1.05 + Math.abs(nx - 0.52) * 0.5 + Math.random() * 0.55), dur: 0.95 + Math.random() * 0.6 });
-        }
-      } catch { cells = []; }
+        for (let r = 1; r < rows - 1; r++)
+          for (let c = 1; c < cols - 1; c++) {
+            const i = r * cols + c,
+              idx = i * 4,
+              red = data[idx],
+              green = data[idx + 1],
+              blue = data[idx + 2];
+            if (data[idx + 3] < 45) continue;
+            const nx = c / cols,
+              ny = r / rows,
+              luma = lumaGrid[i];
+            const maxCh = Math.max(red, green, blue),
+              minCh = Math.min(red, green, blue);
+            const saturation = maxCh > 0 ? (maxCh - minCh) / maxCh : 0;
+            const diffFromBg = Math.hypot(red - bgR, green - bgG, blue - bgB);
+            const localDiff = Math.abs(luma - lumaGrid[i - 1]) + Math.abs(luma - lumaGrid[i + 1]) + Math.abs(luma - lumaGrid[i - cols]) + Math.abs(luma - lumaGrid[i + cols]);
+            if ((luma > 0.56 && saturation < 0.24 && localDiff < 0.24) || (saturation < 0.18 && diffFromBg < 44 && localDiff < 0.22) || (nx < 0.24 && saturation < 0.28) || (ny < 0.42 && nx > 0.74 && saturation < 0.25) || (ny > 0.72 && nx < 0.32 && saturation < 0.28)) continue;
+            if (!(saturation >= 0.18 || localDiff >= 0.18 || luma < 0.48)) continue;
+            cells.push({ bx: (c + 0.5) * cellW, by: (r + 0.5) * cellH, ox: (Math.random() - 0.5) * 38, oy: (Math.random() - 0.5) * 38, red, green, blue, luma, phase: Math.random() * Math.PI * 2, delay: Math.min(2.0, ny * 1.05 + Math.abs(nx - 0.52) * 0.5 + Math.random() * 0.55), dur: 0.95 + Math.random() * 0.6 });
+          }
+      } catch {
+        cells = [];
+      }
 
-      const t0 = performance.now(), easeOutCubic = (t) => 1 - Math.pow(1 - t, 3), dotMaxR = Math.min((w / cols) * 0.55, 3.1);
+      const t0 = performance.now(),
+        easeOutCubic = (t) => 1 - Math.pow(1 - t, 3),
+        dotMaxR = Math.min((w / cols) * 0.55, 3.1);
       const renderFrame = (now) => {
         if (cancelled) return;
         const elapsed = (now - t0) / 1000;
-        ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, w, h);
         const ptr = pointerRef.current;
         for (const cell of cells) {
-          const p = (elapsed - cell.delay) / cell.dur; if (p <= 0) continue;
-          const t = Math.min(1, p), e = easeOutCubic(t);
+          const p = (elapsed - cell.delay) / cell.dur;
+          if (p <= 0) continue;
+          const t = Math.min(1, p),
+            e = easeOutCubic(t);
           let x = cell.bx + cell.ox * (1 - e) + Math.sin(now * 0.0022 + cell.phase) * (0.45 + (1 - t) * 1.8);
           let y = cell.by + cell.oy * (1 - e) + Math.cos(now * 0.0019 + cell.phase) * (0.45 + (1 - t) * 1.8);
           if (ptr.active) {
-            const dx = x - ptr.x, dy = y - ptr.y, dist = Math.hypot(dx, dy);
-            if (dist < 54 && dist > 0.1) { const push = ((54 - dist) / 54) * 7; x += (dx / dist) * push; y += (dy / dist) * push; }
+            const dx = x - ptr.x,
+              dy = y - ptr.y,
+              dist = Math.hypot(dx, dy);
+            if (dist < 54 && dist > 0.1) {
+              const push = ((54 - dist) / 54) * 7;
+              x += (dx / dist) * push;
+              y += (dy / dist) * push;
+            }
           }
           const shimmer = 0.86 + 0.14 * Math.sin(now * 0.005 + cell.phase);
           const settle = Math.min(1, Math.max(0, (t - 0.25) / 0.75));
-          ctx.beginPath(); ctx.arc(x, y, Math.max(1.15, Math.min(dotMaxR, (1.15 + cell.luma * 2.0) * shimmer)), 0, Math.PI * 2);
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(1.15, Math.min(dotMaxR, (1.15 + cell.luma * 2.0) * shimmer)), 0, Math.PI * 2);
           ctx.fillStyle = `rgba(${Math.round(242 + (cell.red - 242) * settle)}, ${Math.round(236 + (cell.green - 236) * settle)}, ${Math.round(248 + (cell.blue - 248) * settle)}, ${0.35 + 0.65 * e})`;
           ctx.fill();
         }
@@ -1179,11 +1618,15 @@ function LivingPortraitReveal({ src, replayKey }) {
       };
       rafId = requestAnimationFrame(renderFrame);
     };
-    return () => { cancelled = true; cancelAnimationFrame(rafId); };
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
   }, [src, replayKey]);
 
   const updatePointer = (e) => {
-    const canvas = canvasRef.current; if (!canvas) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const touch = e.touches?.[0] || e;
     pointerRef.current = { x: ((touch.clientX - rect.left) / rect.width) * canvas.width, y: ((touch.clientY - rect.top) / rect.height) * canvas.height, active: true };
@@ -1192,62 +1635,124 @@ function LivingPortraitReveal({ src, replayKey }) {
   return (
     <canvas
       ref={canvasRef}
-      onMouseMove={updatePointer} onMouseLeave={() => { pointerRef.current.active = false; }}
-      onTouchMove={updatePointer} onTouchStart={updatePointer} onTouchEnd={() => { pointerRef.current.active = false; }}
+      onMouseMove={updatePointer}
+      onMouseLeave={() => {
+        pointerRef.current.active = false;
+      }}
+      onTouchMove={updatePointer}
+      onTouchStart={updatePointer}
+      onTouchEnd={() => {
+        pointerRef.current.active = false;
+      }}
       style={{ width: "100%", maxWidth: "360px", height: "auto", aspectRatio: "360 / 420", borderRadius: "14px", background: "#000000", boxShadow: "0 12px 30px rgba(0, 0, 0, 0.75)", display: "block", margin: "0 auto", touchAction: "none" }}
     />
   );
 }
 
 // ==========================================
-// CAKE SCENE RENDERER (2-HALF SPLIT + DRAG)
+// CAKE SCENE RENDERER (2-HALF SPLIT + SMOKE + DRAG)
 // ==========================================
 function drawRealisticCakeScene(ctx, width, height, candles, timeMs, cakeHalves, draggingHalfId, isSplit) {
   ctx.clearRect(0, 0, width, height);
-  const cx = width * 0.5, baseY = height * 0.79;
-  const cakeW = Math.min(width * 0.68, 250), cakeH = 122;
-  const rxTop = cakeW * 0.5, ryTop = cakeW * 0.165, topY = baseY - cakeH;
+  const cx = width * 0.5,
+    baseY = height * 0.8;
+  const cakeW = Math.min(width * 0.68, 250),
+    cakeH = 122;
+  const rxTop = cakeW * 0.5,
+    ryTop = cakeW * 0.165,
+    topY = baseY - cakeH;
 
   // Plate
   ctx.save();
-  ctx.beginPath(); ctx.ellipse(cx, baseY + 12, rxTop + 26, ryTop + 12, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(70, 42, 30, 0.22)"; ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 12, rxTop + 26, ryTop + 12, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(70, 42, 30, 0.22)";
+  ctx.fill();
   const plateGrad = ctx.createLinearGradient(0, baseY - 2, 0, baseY + 24);
-  plateGrad.addColorStop(0, "#ffffff"); plateGrad.addColorStop(0.7, "#ece4dc"); plateGrad.addColorStop(1, "#cfc3b8");
-  ctx.beginPath(); ctx.ellipse(cx, baseY + 8, rxTop + 20, ryTop + 8, 0, 0, Math.PI * 2);
-  ctx.fillStyle = plateGrad; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(150, 130, 115, 0.35)"; ctx.stroke();
+  plateGrad.addColorStop(0, "#ffffff");
+  plateGrad.addColorStop(0.7, "#ece4dc");
+  plateGrad.addColorStop(1, "#cfc3b8");
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 8, rxTop + 20, ryTop + 8, 0, 0, Math.PI * 2);
+  ctx.fillStyle = plateGrad;
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = "rgba(150, 130, 115, 0.35)";
+  ctx.stroke();
   ctx.restore();
 
   const drawSingleCandle = (targetCtx, c, idx) => {
-    const mx = width * c.x, myTop = topY - c.h + 10, myBot = topY + 6;
+    const mx = width * c.x,
+      myTop = topY - c.h + 10,
+      myBot = topY + 6;
     targetCtx.save();
-    targetCtx.beginPath(); targetCtx.ellipse(mx + 2, myBot + 1, 4, 2, 0, 0, Math.PI * 2); targetCtx.fillStyle = "rgba(0,0,0,0.18)"; targetCtx.fill();
-    targetCtx.beginPath(); targetCtx.roundRect(mx - 3.2, myTop, 6.4, myBot - myTop, 2); targetCtx.fillStyle = "#fff9f2"; targetCtx.fill(); targetCtx.lineWidth = 0.8; targetCtx.strokeStyle = "#e5989b"; targetCtx.stroke();
-    targetCtx.strokeStyle = "#f2849e"; targetCtx.lineWidth = 1.6;
-    for (let sy = myTop + 6; sy < myBot - 2; sy += 8) { targetCtx.beginPath(); targetCtx.moveTo(mx - 3, sy); targetCtx.lineTo(mx + 3, sy + 3); targetCtx.stroke(); }
-    targetCtx.beginPath(); targetCtx.moveTo(mx, myTop); targetCtx.lineTo(mx, myTop - 5); targetCtx.strokeStyle = "#2b2d42"; targetCtx.lineWidth = 1.4; targetCtx.stroke();
+    targetCtx.beginPath();
+    targetCtx.ellipse(mx + 2, myBot + 1, 4, 2, 0, 0, Math.PI * 2);
+    targetCtx.fillStyle = "rgba(0,0,0,0.18)";
+    targetCtx.fill();
+    targetCtx.beginPath();
+    targetCtx.roundRect(mx - 3.2, myTop, 6.4, myBot - myTop, 2);
+    targetCtx.fillStyle = "#fff9f2";
+    targetCtx.fill();
+    targetCtx.lineWidth = 0.8;
+    targetCtx.strokeStyle = "#e5989b";
+    targetCtx.stroke();
+    targetCtx.strokeStyle = "#f2849e";
+    targetCtx.lineWidth = 1.6;
+    for (let sy = myTop + 6; sy < myBot - 2; sy += 8) {
+      targetCtx.beginPath();
+      targetCtx.moveTo(mx - 3, sy);
+      targetCtx.lineTo(mx + 3, sy + 3);
+      targetCtx.stroke();
+    }
+    targetCtx.beginPath();
+    targetCtx.moveTo(mx, myTop);
+    targetCtx.lineTo(mx, myTop - 5);
+    targetCtx.strokeStyle = "#2b2d42";
+    targetCtx.lineWidth = 1.4;
+    targetCtx.stroke();
 
     if (c.lit) {
-      const flicker = Math.sin(timeMs * 0.022 + idx * 1.7) * 2.2, scaleY = 1 + Math.cos(timeMs * 0.019 + idx) * 0.1;
+      const flicker = Math.sin(timeMs * 0.022 + idx * 1.7) * 2.2,
+        scaleY = 1 + Math.cos(timeMs * 0.019 + idx) * 0.1;
       const glow = targetCtx.createRadialGradient(mx, myTop - 13, 1, mx, myTop - 13, 18);
-      glow.addColorStop(0, "rgba(255, 214, 102, 0.65)"); glow.addColorStop(1, "rgba(255, 159, 28, 0)");
-      targetCtx.fillStyle = glow; targetCtx.beginPath(); targetCtx.arc(mx, myTop - 13, 18, 0, Math.PI * 2); targetCtx.fill();
-      targetCtx.save(); targetCtx.translate(mx, myTop - 5); targetCtx.rotate((flicker * Math.PI) / 180); targetCtx.scale(1, scaleY);
+      glow.addColorStop(0, "rgba(255, 214, 102, 0.65)");
+      glow.addColorStop(1, "rgba(255, 159, 28, 0)");
+      targetCtx.fillStyle = glow;
+      targetCtx.beginPath();
+      targetCtx.arc(mx, myTop - 13, 18, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.save();
+      targetCtx.translate(mx, myTop - 5);
+      targetCtx.rotate((flicker * Math.PI) / 180);
+      targetCtx.scale(1, scaleY);
       const flameGrad = targetCtx.createLinearGradient(0, 0, 0, -20);
-      flameGrad.addColorStop(0, "#ff9f1c"); flameGrad.addColorStop(0.55, "#ffd166"); flameGrad.addColorStop(1, "#fff8d6");
-      targetCtx.beginPath(); targetCtx.moveTo(0, 0); targetCtx.bezierCurveTo(6.5, -3, 5.5, -13, 0, -20); targetCtx.bezierCurveTo(-5.5, -13, -6.5, -3, 0, 0);
-      targetCtx.fillStyle = flameGrad; targetCtx.fill(); targetCtx.restore();
+      flameGrad.addColorStop(0, "#ff9f1c");
+      flameGrad.addColorStop(0.55, "#ffd166");
+      flameGrad.addColorStop(1, "#fff8d6");
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, 0);
+      targetCtx.bezierCurveTo(6.5, -3, 5.5, -13, 0, -20);
+      targetCtx.bezierCurveTo(-5.5, -13, -6.5, -3, 0, 0);
+      targetCtx.fillStyle = flameGrad;
+      targetCtx.fill();
+      targetCtx.restore();
     }
 
+    // Light wispy smoke right after blowing out a candle
     if (!c.lit && c.smokeStart) {
       const elapsed = (timeMs - c.smokeStart) / 1000;
-      if (elapsed >= 0 && elapsed < 2.2) {
-        for (let p = 0; p < 4; p++) {
-          const pAge = elapsed - p * 0.18;
-          if (pAge > 0 && pAge < 1.6) {
+      if (elapsed >= 0 && elapsed < 2.8) {
+        for (let p = 0; p < 6; p++) {
+          const pAge = elapsed - p * 0.16;
+          if (pAge > 0 && pAge < 2.1) {
+            const driftX = Math.sin(pAge * 3.4 + p * 1.4 + idx) * (6 + pAge * 7);
+            const riseY = myTop - 7 - pAge * 32;
+            const radius = 2.4 + pAge * 6.5;
+            const alpha = Math.max(0, (1 - pAge / 2.1) * 0.36);
             targetCtx.beginPath();
-            targetCtx.arc(mx + Math.sin(pAge * 4 + p) * 7, myTop - 7 - pAge * 36, 2.5 + pAge * 6, 0, Math.PI * 2);
-            targetCtx.fillStyle = `rgba(165, 165, 175, ${Math.max(0, (1 - pAge / 1.6) * 0.55)})`;
+            targetCtx.arc(mx + driftX, riseY, radius, 0, Math.PI * 2);
+            targetCtx.fillStyle = `rgba(215, 215, 224, ${alpha})`;
             targetCtx.fill();
           }
         }
@@ -1258,51 +1763,97 @@ function drawRealisticCakeScene(ctx, width, height, candles, timeMs, cakeHalves,
 
   const drawCakeCylinder = (targetCtx) => {
     const bodyGrad = targetCtx.createLinearGradient(cx - rxTop, 0, cx + rxTop, 0);
-    bodyGrad.addColorStop(0, "#e2c49e"); bodyGrad.addColorStop(0.24, "#f9ead6"); bodyGrad.addColorStop(0.55, "#fff6ea"); bodyGrad.addColorStop(0.82, "#eed2b0"); bodyGrad.addColorStop(1, "#d8b68e");
+    bodyGrad.addColorStop(0, "#e2c49e");
+    bodyGrad.addColorStop(0.24, "#f9ead6");
+    bodyGrad.addColorStop(0.55, "#fff6ea");
+    bodyGrad.addColorStop(0.82, "#eed2b0");
+    bodyGrad.addColorStop(1, "#d8b68e");
     targetCtx.beginPath();
-    targetCtx.moveTo(cx - rxTop, topY); targetCtx.lineTo(cx - rxTop, baseY);
+    targetCtx.moveTo(cx - rxTop, topY);
+    targetCtx.lineTo(cx - rxTop, baseY);
     targetCtx.ellipse(cx, baseY, rxTop, ryTop, 0, Math.PI, 0, true);
-    targetCtx.lineTo(cx + rxTop, topY); targetCtx.ellipse(cx, topY, rxTop, ryTop, 0, 0, Math.PI, false);
-    targetCtx.closePath(); targetCtx.fillStyle = bodyGrad; targetCtx.fill();
+    targetCtx.lineTo(cx + rxTop, topY);
+    targetCtx.ellipse(cx, topY, rxTop, ryTop, 0, 0, Math.PI, false);
+    targetCtx.closePath();
+    targetCtx.fillStyle = bodyGrad;
+    targetCtx.fill();
 
     targetCtx.save();
-    targetCtx.fillStyle = "#9b182e"; targetCtx.textAlign = "center"; targetCtx.font = "italic bold 19px Georgia, serif";
-    targetCtx.fillText("Happy", cx, topY + 50); targetCtx.fillText("Birthday", cx, topY + 70);
-    targetCtx.font = "bold 16px Georgia, serif"; targetCtx.fillText("♡", cx, topY + 89);
+    targetCtx.fillStyle = "#9b182e";
+    targetCtx.textAlign = "center";
+    targetCtx.font = "italic bold 19px Georgia, serif";
+    targetCtx.fillText("Happy", cx, topY + 50);
+    targetCtx.fillText("Birthday", cx, topY + 70);
+    targetCtx.font = "bold 16px Georgia, serif";
+    targetCtx.fillText("♡", cx, topY + 89);
     [[cx - 66, topY + 33, 9], [cx - 52, topY + 60, 8], [cx - 74, topY + 84, 9], [cx + 62, topY + 37, 9], [cx + 76, topY + 64, 8], [cx + 56, topY + 88, 9]].forEach(([hx, hy, sz]) => {
-      targetCtx.fillStyle = "#c9183a"; targetCtx.font = `${sz}px sans-serif`; targetCtx.fillText("♥", hx, hy);
+      targetCtx.fillStyle = "#c9183a";
+      targetCtx.font = `${sz}px sans-serif`;
+      targetCtx.fillText("♥", hx, hy);
     });
     [[cx - 42, topY + 41], [cx - 78, topY + 55], [cx - 34, topY + 92], [cx + 44, topY + 45], [cx + 72, topY + 90], [cx + 36, topY + 100]].forEach(([px, py]) => {
-      targetCtx.beginPath(); targetCtx.arc(px, py, 2.1, 0, Math.PI * 2); targetCtx.fillStyle = "#fff8ee"; targetCtx.fill();
+      targetCtx.beginPath();
+      targetCtx.arc(px, py, 2.1, 0, Math.PI * 2);
+      targetCtx.fillStyle = "#fff8ee";
+      targetCtx.fill();
     });
     targetCtx.restore();
 
     for (let i = 0; i <= 15; i++) {
-      const ang = Math.PI * (i / 15), bx = cx - Math.cos(ang) * rxTop, by = baseY + Math.sin(ang) * ryTop - 2;
+      const ang = Math.PI * (i / 15),
+        bx = cx - Math.cos(ang) * rxTop,
+        by = baseY + Math.sin(ang) * ryTop - 2;
       const rGrad = targetCtx.createRadialGradient(bx - 2, by - 2, 1, bx, by, 10);
-      rGrad.addColorStop(0, "#ffe0e9"); rGrad.addColorStop(0.65, "#f48fb1"); rGrad.addColorStop(1, "#d85a82");
-      targetCtx.beginPath(); targetCtx.arc(bx, by, 9.5, 0, Math.PI * 2); targetCtx.fillStyle = rGrad; targetCtx.fill();
+      rGrad.addColorStop(0, "#ffe0e9");
+      rGrad.addColorStop(0.65, "#f48fb1");
+      rGrad.addColorStop(1, "#d85a82");
+      targetCtx.beginPath();
+      targetCtx.arc(bx, by, 9.5, 0, Math.PI * 2);
+      targetCtx.fillStyle = rGrad;
+      targetCtx.fill();
     }
 
     const topGrad = targetCtx.createRadialGradient(cx, topY - 4, 8, cx, topY, rxTop);
-    topGrad.addColorStop(0, "#fff2f6"); topGrad.addColorStop(0.7, "#ffd6e3"); topGrad.addColorStop(1, "#f7a1bd");
-    targetCtx.beginPath(); targetCtx.ellipse(cx, topY, rxTop, ryTop, 0, 0, Math.PI * 2); targetCtx.fillStyle = topGrad; targetCtx.fill();
+    topGrad.addColorStop(0, "#fff2f6");
+    topGrad.addColorStop(0.7, "#ffd6e3");
+    topGrad.addColorStop(1, "#f7a1bd");
+    targetCtx.beginPath();
+    targetCtx.ellipse(cx, topY, rxTop, ryTop, 0, 0, Math.PI * 2);
+    targetCtx.fillStyle = topGrad;
+    targetCtx.fill();
 
     for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2, sx = cx + Math.cos(a) * (rxTop - 7), sy = topY + Math.sin(a) * (ryTop - 3);
+      const a = (i / 24) * Math.PI * 2,
+        sx = cx + Math.cos(a) * (rxTop - 7),
+        sy = topY + Math.sin(a) * (ryTop - 3);
       const sGrad = targetCtx.createRadialGradient(sx - 2, sy - 2, 1, sx, sy, 10.5);
-      sGrad.addColorStop(0, "#ffe5ec"); sGrad.addColorStop(0.6, "#f284a8"); sGrad.addColorStop(1, "#cf4c76");
-      targetCtx.beginPath(); targetCtx.arc(sx, sy, 9.5, 0, Math.PI * 2); targetCtx.fillStyle = sGrad; targetCtx.fill();
+      sGrad.addColorStop(0, "#ffe5ec");
+      sGrad.addColorStop(0.6, "#f284a8");
+      sGrad.addColorStop(1, "#cf4c76");
+      targetCtx.beginPath();
+      targetCtx.arc(sx, sy, 9.5, 0, Math.PI * 2);
+      targetCtx.fillStyle = sGrad;
+      targetCtx.fill();
     }
 
     [[cx - 56, topY - 8], [cx - 12, topY - 14], [cx + 34, topY - 10], [cx + 68, topY - 2], [cx - 26, topY + 6]].forEach(([stx, sty]) => {
       targetCtx.save();
       targetCtx.fillStyle = "#3a6b35";
-      targetCtx.beginPath(); targetCtx.ellipse(stx - 3, sty - 6, 6, 2.5, -0.4, 0, Math.PI * 2); targetCtx.ellipse(stx + 4, sty - 6, 6, 2.5, 0.4, 0, Math.PI * 2); targetCtx.fill();
+      targetCtx.beginPath();
+      targetCtx.ellipse(stx - 3, sty - 6, 6, 2.5, -0.4, 0, Math.PI * 2);
+      targetCtx.ellipse(stx + 4, sty - 6, 6, 2.5, 0.4, 0, Math.PI * 2);
+      targetCtx.fill();
       const bGrad = targetCtx.createRadialGradient(stx - 2, sty - 2, 1, stx, sty + 2, 11);
-      bGrad.addColorStop(0, "#ff4d6d"); bGrad.addColorStop(0.75, "#c9184a"); bGrad.addColorStop(1, "#7a0c28");
-      targetCtx.beginPath(); targetCtx.moveTo(stx, sty - 5); targetCtx.quadraticCurveTo(stx + 11, sty - 2, stx, sty + 11); targetCtx.quadraticCurveTo(stx - 11, sty - 2, stx, sty - 5);
-      targetCtx.fillStyle = bGrad; targetCtx.fill(); targetCtx.restore();
+      bGrad.addColorStop(0, "#ff4d6d");
+      bGrad.addColorStop(0.75, "#c9184a");
+      bGrad.addColorStop(1, "#7a0c28");
+      targetCtx.beginPath();
+      targetCtx.moveTo(stx, sty - 5);
+      targetCtx.quadraticCurveTo(stx + 11, sty - 2, stx, sty + 11);
+      targetCtx.quadraticCurveTo(stx - 11, sty - 2, stx, sty - 5);
+      targetCtx.fillStyle = bGrad;
+      targetCtx.fill();
+      targetCtx.restore();
     });
   };
 
@@ -1312,40 +1863,28 @@ function drawRealisticCakeScene(ctx, width, height, candles, timeMs, cakeHalves,
     return;
   }
 
-  // Draw Left & Right halves independently so whichever half the user touches can be dragged
   const orderedHalves = [...cakeHalves].sort((a, b) => (a.id === draggingHalfId ? 1 : b.id === draggingHalfId ? -1 : 0));
-
   orderedHalves.forEach((half) => {
     if (half.eaten) return;
     ctx.save();
     ctx.translate(half.offsetX, half.offsetY);
-
     if (draggingHalfId === half.id) {
       ctx.shadowColor = "rgba(65, 25, 18, 0.35)";
       ctx.shadowBlur = 16;
       ctx.shadowOffsetY = 8;
     }
-
     ctx.beginPath();
-    if (half.id === "left") {
-      ctx.rect(0, 0, cx, height);
-    } else {
-      ctx.rect(cx, 0, width - cx, height);
-    }
+    if (half.id === "left") ctx.rect(0, 0, cx, height);
+    else ctx.rect(cx, 0, width - cx, height);
     ctx.clip();
-
     drawCakeCylinder(ctx);
-
-    // Cut face highlight along center seam
     ctx.fillStyle = "#f7d5be";
     ctx.fillRect(half.id === "left" ? cx - 6 : cx, topY - 12, 6, cakeH + ryTop + 18);
-
     candles.forEach((c, idx) => {
       const mx = width * c.x;
       const onThisHalf = half.id === "left" ? mx <= cx : mx > cx;
       if (onThisHalf) drawSingleCandle(ctx, c, idx);
     });
-
     ctx.restore();
   });
 }
@@ -1362,6 +1901,7 @@ export default function Celebration({ onComplete, onNext }) {
   const [draggingHalfId, setDraggingHalfId] = useState(null);
   const [activeEatingHalfId, setActiveEatingHalfId] = useState(null);
 
+  const [candlesBlownOut, setCandlesBlownOut] = useState(false);
   const [hasEverEaten, setHasEverEaten] = useState(false);
   const [eatenCount, setEatenCount] = useState(0);
   const [eatToast, setEatToast] = useState("");
@@ -1464,16 +2004,20 @@ export default function Celebration({ onComplete, onNext }) {
     const canvas = canvasRef.current;
     if (!pt || !canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const topY = rect.height * 0.79 - 122;
+    const topY = rect.height * 0.8 - 122;
 
     for (const c of candles) {
       if (!c.lit) continue;
       const mx = rect.width * c.x;
       const flameY = topY - c.h + 2;
-      if (Math.hypot(pt.x - mx, pt.y - flameY) <= 28) {
+      if (Math.hypot(pt.x - mx, pt.y - flameY) <= 30) {
         setCandles((prev) => {
           const next = prev.map((item) => (item.id === c.id ? { ...item, lit: false, smokeStart: performance.now() } : item));
-          if (next.every((item) => !item.lit)) setTimeout(() => setPhase("cut"), 450);
+          if (next.every((item) => !item.lit)) {
+            setCandlesBlownOut(true);
+            setPhase("cut");
+            spawnCelebration();
+          }
           return next;
         });
         break;
@@ -1541,6 +2085,7 @@ export default function Celebration({ onComplete, onNext }) {
     ]);
     setDraggingHalfId(null);
     setActiveEatingHalfId(null);
+    setCandlesBlownOut(false);
     setHasEverEaten(false);
     setEatenCount(0);
     setEatToast("");
@@ -1556,7 +2101,11 @@ export default function Celebration({ onComplete, onNext }) {
   const leftGifts = GIFTS.filter((g) => g.side === "left");
   const rightGifts = GIFTS.filter((g) => g.side === "right");
   const remainingHalves = cakeHalves.filter((h) => !h.eaten).length;
-  const showEaterGif = isSplit && (activeEatingHalfId !== null || hasEverEaten);
+  const remainingCandles = candles.filter((c) => c.lit).length;
+
+  // Shows as soon as all candles are blown out and stays visible until eating finishes
+  const showEaterStage = candlesBlownOut || isSplit || hasEverEaten;
+  const eaterImgSrc = hasEverEaten && activeEatingHalfId === null && remainingHalves === 0 ? "/images/cake2 (1).webp" : "/images/cake (1).webp";
 
   return (
     <div className="ref-scene-root">
@@ -1583,11 +2132,9 @@ export default function Celebration({ onComplete, onNext }) {
         .top-guide-box { position: relative; z-index: 15; text-align: center; max-width: 580px; margin: 2px auto 6px; }
         .guide-main-title { margin: 0 0 5px; font-size: clamp(1.45rem, 4vw, 2.1rem); color: #6b1924; font-weight: 700; }
         .guide-sub-text { margin: 0 auto; display: inline-block; font-size: clamp(0.82rem, 2.2vw, 0.94rem); color: #492b23; background: rgba(255, 250, 245, 0.88); padding: 4px 14px; border-radius: 999px; border: 1px solid rgba(155, 36, 52, 0.25); }
-        .cake-tool-row { margin-top: 8px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-        .cake-tool-btn { border: 1px solid rgba(107, 25, 36, 0.35); background: rgba(255, 252, 248, 0.9); color: #5c1622; padding: 4px 14px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
 
         .center-table-area {
-          position: relative; width: 100%; max-width: 920px; margin: auto; padding: 24px 10px 16px; border-radius: 22px;
+          position: relative; width: 100%; max-width: 920px; margin: auto; padding: 36px 10px 16px; border-radius: 22px;
           background:
             radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.72), transparent 68%),
             repeating-linear-gradient(115deg, rgba(170, 145, 130, 0.14) 0px, rgba(170, 145, 130, 0.14) 3px, transparent 3px, transparent 22px),
@@ -1595,12 +2142,12 @@ export default function Celebration({ onComplete, onNext }) {
           box-shadow: 0 14px 30px rgba(55, 28, 18, 0.2), inset 0 2px 6px rgba(255, 255, 255, 0.85);
           display: grid; grid-template-columns: 1fr minmax(250px, 340px) 1fr; align-items: center; gap: 8px; z-index: 10;
         }
-        @media (max-width: 640px) { .center-table-area { grid-template-columns: 78px 1fr 78px; padding: 16px 6px 12px; gap: 4px; } }
+        @media (max-width: 640px) { .center-table-area { grid-template-columns: 78px 1fr 78px; padding: 32px 6px 12px; gap: 4px; } }
 
         .table-knife-btn {
-          position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+          position: absolute; top: 2px; left: 50%; transform: translateX(-50%);
           display: inline-flex; align-items: center; gap: 6px;
-          padding: 5px 14px; border-radius: 999px;
+          padding: 5px 15px; border-radius: 999px;
           border: 1.5px solid rgba(155, 24, 46, 0.35);
           background: linear-gradient(180deg, #fffdf9 0%, #f5e6dc 100%);
           color: #6b1924; font-size: 0.78rem; font-weight: 700;
@@ -1631,12 +2178,14 @@ export default function Celebration({ onComplete, onNext }) {
           z-index: 16; animation: eaterPopIn 0.35s ease-out;
         }
         @keyframes eaterPopIn { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-        .cake-eater-img { width: 112px; height: 112px; object-fit: contain; border-radius: 14px; transition: transform 0.2s ease; }
+        .cake-eater-img { width: 118px; height: 118px; object-fit: contain; border-radius: 14px; transition: transform 0.2s ease; }
         .cake-eater-img.eating { transform: scale(1.06); }
         .cake-eater-caption { margin-top: 5px; font-size: 0.8rem; font-weight: 700; color: #6b1924; text-align: center; }
 
         .bottom-bar { position: relative; z-index: 15; text-align: center; margin-top: 6px; }
         .bottom-status-txt { margin: 0; font-size: 0.84rem; color: #492b23; font-weight: 600; }
+        .cake-tool-row { margin-top: 8px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        .cake-tool-btn { border: 1px solid rgba(107, 25, 36, 0.35); background: rgba(255, 252, 248, 0.9); color: #5c1622; padding: 5px 15px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
         .next-step-btn { margin-top: 8px; background: linear-gradient(135deg, #c9184a, #800f2f); color: #ffffff; border: none; padding: 9px 22px; border-radius: 999px; font-weight: 700; font-size: 0.9rem; cursor: pointer; box-shadow: 0 5px 14px rgba(128, 15, 47, 0.35); }
 
         .gift-modal-bg { position: fixed; inset: 0; background: rgba(14, 10, 12, 0.82); backdrop-filter: blur(6px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 12px; }
@@ -1691,18 +2240,12 @@ export default function Celebration({ onComplete, onNext }) {
           {phase === "wish" ? "Make a Wish! ✨" : phase === "done" ? "Happy Birthday! 🎉❄️" : "Slice & Share! 🎂"}
         </h2>
         <p className="guide-sub-text">
-          {phase === "wish"
+          {remainingCandles > 0
             ? "Tap each candle flame to blow it out, then tap the knife on the table."
             : !isSplit
             ? "Tap the knife on the table to cut the cake into 2 halves."
             : "Touch & drag either half down to feed!"}
         </p>
-
-        <div className="cake-tool-row">
-          <button type="button" className="cake-tool-btn" onClick={handleResetCake}>
-            ↻ Reset Cake
-          </button>
-        </div>
       </div>
 
       <div className="center-table-area">
@@ -1766,27 +2309,35 @@ export default function Celebration({ onComplete, onNext }) {
         </div>
       </div>
 
-      {showEaterGif && (
+      {showEaterStage && (
         <div ref={eaterZoneRef} className="cake-eater-stage">
           <img
-            src={hasEverEaten && activeEatingHalfId === null ? "/images/cake2 (1).webp" : "/images/cake (1).webp"}
+            src={eaterImgSrc}
             alt="Cake eating character"
-            className={`cake-eater-img ${activeEatingHalfId !== null ? "eating" : ""}`}
+            className={`cake-eater-img ${activeEatingHalfId !== null || (candlesBlownOut && !hasEverEaten) ? "eating" : ""}`}
           />
           <div className="cake-eater-caption">
-            {hasEverEaten && activeEatingHalfId === null
+            {hasEverEaten && activeEatingHalfId === null && remainingHalves === 0
               ? `${eatToast} • Halves eaten: ${eatenCount} 🎉`
-              : "Drag the cake half down here to eat!"}
+              : !isSplit
+              ? "All candles blown out! Cut the cake & drag a half down to eat 🍰"
+              : "Drag either cake half down here to eat!"}
           </div>
         </div>
       )}
 
       <div className="bottom-bar">
         <p className="bottom-status-txt">
-          {phase === "wish"
-            ? `Candles lit: ${candles.filter((c) => c.lit).length} / ${candles.length} • Gifts opened: ${openedIds.length}/4`
+          {remainingCandles > 0
+            ? `Candles lit: ${remainingCandles} / ${candles.length} • Gifts opened: ${openedIds.length}/4`
             : `Halves left: ${remainingHalves} • Eaten: ${eatenCount} • Gifts opened: ${openedIds.length}/4`}
         </p>
+
+        <div className="cake-tool-row">
+          <button type="button" className="cake-tool-btn" onClick={handleResetCake}>
+            ↻ Reset Cake
+          </button>
+        </div>
 
         {phase === "done" && (onComplete || onNext) && (
           <button type="button" className="next-step-btn" onClick={() => (onComplete ? onComplete() : onNext())}>
