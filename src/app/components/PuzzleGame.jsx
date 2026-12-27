@@ -49,7 +49,6 @@ function buildDeck() {
     });
   });
 
-  // Ensure teasers match the screenshot feel cleanly after shuffle
   const shuffled = shuffleArray(pairs);
   return shuffled.map((card, i) => ({
     ...card,
@@ -120,6 +119,7 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
   const handleVerifyClick = () => {
     if (allMatched) {
       setShowVerifiedScreen(true);
+      setStatusNote("Verified! You can now read the letter ♡");
     } else {
       setStatusNote(`Find all ${totalPairs} matching pairs first ♡`);
     }
@@ -131,7 +131,6 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
     if (typeof onComplete === "function") return onComplete();
   };
 
-  // Arrange 8 cards into 9 grid cells with center cell [4] showing X/4 pairs found
   const gridSlots = useMemo(() => {
     const slots = [];
     let cardCursor = 0;
@@ -148,10 +147,10 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
   }, [cards]);
 
   useEffect(() => {
-    if (allMatched) {
+    if (allMatched && !showVerifiedScreen) {
       setStatusNote("All pairs found! Tap Verify ♡");
     }
-  }, [allMatched]);
+  }, [allMatched, showVerifiedScreen]);
 
   return (
     <section className="pgz-root">
@@ -175,7 +174,6 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
           overflow-x: hidden;
         }
 
-        /* Decorative corner accents inspired by the reference */
         .pgz-deco-bow {
           position: fixed;
           top: 12px;
@@ -222,7 +220,6 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
           box-sizing: border-box;
         }
 
-        /* Cute mascot badge on top-left */
         .pgz-mascot-badge {
           position: absolute;
           top: -28px;
@@ -241,7 +238,6 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
           pointer-events: none;
         }
 
-        /* Pink gingham tape on top-right */
         .pgz-washi-tape {
           position: absolute;
           top: -14px;
@@ -264,7 +260,6 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
           pointer-events: none;
         }
 
-        /* Sage-green window title bar */
         .pgz-titlebar {
           margin: 0 -18px 16px;
           padding: 10px 16px 10px 98px;
@@ -331,7 +326,6 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
           color: #6b5860;
         }
 
-        /* 3x3 Grid */
         .pgz-grid {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -481,7 +475,6 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
           transform: translateY(-1px);
         }
 
-        /* Love Verified Celebration Card */
         .pgz-verified-panel {
           border-radius: 14px;
           border: 2px solid #23181d;
@@ -544,7 +537,6 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
           transform: translateY(-1px);
         }
 
-        /* Bottom Letter Option */
         .pgz-letter-option-wrap {
           position: relative;
           z-index: 3;
@@ -709,8 +701,8 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
         </div>
       </div>
 
-      {/* Bottom Letter Option */}
-      {allMatched && (
+      {/* Bottom Letter Option — only appears AFTER Verify ♡ is clicked */}
+      {showVerifiedScreen && (
         <div className="pgz-letter-option-wrap">
           <button
             type="button"
@@ -725,4 +717,3 @@ export default function PuzzleGame({ onOpenLetter, onNext, onComplete }) {
     </section>
   );
 }
-
