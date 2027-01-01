@@ -1,132 +1,130 @@
-"use client";
+"use client"
 
-import React, { useEffect, useState } from "react";
+import { useState, useEffect } from "react"
+import { motion } from "motion/react"
+import { Gift, Cake } from "lucide-react"
 
-const STEPS = ["3", "2", "1"];
+export default function Countdown({ birthdayDate, onComplete }) {
 
-export default function Countdown({ onComplete, stepMs = 950 }) {
-  const [stepIndex, setStepIndex] = useState(0);
+    const [timeLeft, setTimeLeft] = useState({
+        days: 0,
+        hours: 0,
+        minutes: 0,
+        seconds: 0,
+    })
 
-  useEffect(() => {
-    if (stepIndex >= STEPS.length) {
-      const doneTimer = setTimeout(() => {
-        if (typeof onComplete === "function") onComplete();
-      }, 350);
-      return () => clearTimeout(doneTimer);
-    }
+    useEffect(() => {
+        const timer = setInterval(() => {
+            const now = new Date().getTime()
+            const distance = birthdayDate.getTime() - now
 
-    const timer = setTimeout(() => {
-      setStepIndex((prev) => prev + 1);
-    }, stepMs);
+            if (distance <= 0) {
+                onComplete()
+                return
+            }
 
-    return () => clearTimeout(timer);
-  }, [stepIndex, stepMs, onComplete]);
+            setTimeLeft({
+                days: Math.floor(distance / (1000 * 60 * 60 * 24)),
+                hours: Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
+                minutes: Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60)),
+                seconds: Math.floor((distance % (1000 * 60)) / 1000),
+            })
+        }, 1000)
 
-  const currentDigit = STEPS[Math.min(stepIndex, STEPS.length - 1)];
-  const activeDot = Math.min(stepIndex, STEPS.length - 1);
+        return () => clearInterval(timer)
+    }, [birthdayDate, onComplete])
 
-  return (
-    <div className="cd-card-body">
-      <style>{`
-        .cd-card-body {
-          position: relative;
-          width: 100%;
-          min-height: 460px;
-          background: radial-gradient(circle at 50% 48%, #f8dce7 0%, #fdf7f4 62%, #fbf5f2 100%);
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: space-between;
-          padding: 36px 20px 28px;
-          box-sizing: border-box;
-          overflow: hidden;
-        }
-        .cd-corner-dot {
-          position: absolute;
-          width: 14px;
-          height: 14px;
-          border-radius: 999px;
-          border: 1.5px solid rgba(90, 68, 78, 0.45);
-          background: rgba(255, 255, 255, 0.65);
-        }
-        .cd-corner-dot.tl { top: 16px; left: 16px; }
-        .cd-corner-dot.tr { top: 16px; right: 16px; }
-        .cd-corner-dot.bl { bottom: 16px; left: 16px; }
-        .cd-corner-dot.br { bottom: 16px; right: 16px; }
+    const timeUnits = [
+        { label: "Days", value: timeLeft.days, color: "from-pink-500 to-rose-500" },
+        { label: "Hours", value: timeLeft.hours, color: "from-purple-500 to-pink-500" },
+        { label: "Minutes", value: timeLeft.minutes, color: "from-indigo-500 to-purple-500" },
+        { label: "Seconds", value: timeLeft.seconds, color: "from-blue-500 to-indigo-500" },
+    ]
 
-        .cd-digit-wrap {
-          flex: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .cd-digit {
-          font-family: "Trebuchet MS", system-ui, sans-serif;
-          font-size: clamp(5.5rem, 22vw, 8.5rem);
-          font-weight: 800;
-          line-height: 1;
-          color: #e49ab6;
-          filter: blur(2.2px);
-          text-shadow: 0 0 28px rgba(228, 154, 182, 0.55);
-          animation: cdPulse var(--step-ms, 950ms) ease-in-out both;
-        }
-        @keyframes cdPulse {
-          0% { opacity: 0; transform: scale(0.86); }
-          25% { opacity: 1; transform: scale(1); }
-          80% { opacity: 1; transform: scale(1.03); }
-          100% { opacity: 0.15; transform: scale(1.08); }
-        }
-        .cd-dots-row {
-          display: flex;
-          gap: 12px;
-          margin-bottom: 42px;
-        }
-        .cd-dot {
-          width: 14px;
-          height: 14px;
-          border-radius: 999px;
-          background: #f4c7d8;
-          transition: background 0.25s ease, transform 0.25s ease;
-        }
-        .cd-dot.is-active {
-          background: #e97ba6;
-          transform: scale(1.12);
-        }
-        .cd-sub {
-          font-size: 0.72rem;
-          letter-spacing: 0.22em;
-          text-transform: uppercase;
-          color: rgba(185, 130, 152, 0.75);
-          text-align: center;
-        }
-      `}</style>
-
-      <span className="cd-corner-dot tl" aria-hidden="true" />
-      <span className="cd-corner-dot tr" aria-hidden="true" />
-      <span className="cd-corner-dot bl" aria-hidden="true" />
-      <span className="cd-corner-dot br" aria-hidden="true" />
-
-      <div className="cd-digit-wrap">
-        <span
-          key={currentDigit}
-          className="cd-digit"
-          style={{ "--step-ms": `${stepMs}ms` }}
+    return (
+        <motion.div
+            className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={{ duration: 0.8 }}
         >
-          {currentDigit}
-        </span>
-      </div>
+            <motion.div
+                className="text-center mb-12"
+                initial={{ y: -50, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: 0.3 }}
+            >
+                <motion.div
+                    className="mb-6"
+                    animate={{
+                        rotate: [0, 5, -5, 0],
+                        scale: [1, 1.05, 1],
+                    }}
+                    transition={{ duration: 4, repeat: Infinity }}
+                >
+                    <Cake className="w-16 h-16 text-pink-400 mx-auto" />
+                </motion.div>
 
-      <div>
-        <div className="cd-dots-row" aria-hidden="true">
-          {STEPS.map((d, idx) => (
-            <span
-              key={d}
-              className={`cd-dot ${idx === activeDot ? "is-active" : ""}`}
-            />
-          ))}
-        </div>
-        <div className="cd-sub">GET READY FOR YOUR SPECIAL DAY</div>
-      </div>
-    </div>
-  );
+                <motion.h1
+                    className="text-4xl md:text-6xl py-1 md:py-2 font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 mb-4"
+                    style={{
+                        filter: "drop-shadow(0 0 25px rgba(236, 72, 153, 0.3))",
+                    }}
+                >
+                    Birthday Countdown
+                </motion.h1>
+                <p className="text-lg text-purple-300">The magical moment approaches...</p>
+            </motion.div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8 max-w-4xl w-full">
+                {timeUnits.map((unit, index) => {
+                    return (
+                        <motion.div
+                            key={unit.label}
+                            className="text-center"
+                            initial={{ scale: 0, rotate: -180 }}
+                            animate={{ scale: 1, rotate: 0 }}
+                            transition={{
+                                delay: 0.5 + index * 0.1,
+                                type: "spring",
+                                stiffness: 200,
+                            }}
+                        >
+                            <motion.div
+                                className={`relative bg-gradient-to-br ${unit.color} rounded-2xl p-6 md:p-8 shadow-xl border border-white/10`}
+                                style={{
+                                    boxShadow: "0 8px 32px rgba(0,0,0,0.3), 0 0 20px rgba(236, 72, 153, 0.2)",
+                                }}
+                            >
+
+                                <motion.div
+                                    className="text-3xl md:text-5xl font-bold text-white mb-2 mt-2"
+                                    key={unit.value}
+                                    initial={{ scale: 1.2, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    transition={{ duration: 0.3 }}
+                                >
+                                    {unit.value.toString().padStart(2, "0")}
+                                </motion.div>
+                                <div className="text-white/90 text-sm md:text-base font-medium uppercase tracking-wider">
+                                    {unit.label}
+                                </div>
+                            </motion.div>
+                        </motion.div>
+                    )
+                })}
+            </div>
+
+            <motion.div
+                className="mt-12 text-center"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 1.5 }}
+            >
+                <Gift className="w-8 h-8 text-purple-400 mx-auto mb-2" />
+                <p className="text-purple-300 text-base">The surprise is just moments away💖</p>
+            </motion.div>
+        </motion.div>
+    )
 }
