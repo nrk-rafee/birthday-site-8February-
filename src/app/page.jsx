@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -9,6 +10,7 @@ import PhotoGallery from "./components/PhotoGallery";
 import PuzzleGame from "./components/PuzzleGame";
 import Letter from "./components/Letter";
 import BalloonScratchSurprise from "./components/BalloonScratchSurprise";
+import GalaxyBirthday from "./components/GalaxyBirthday";
 
 const PLANE_IMAGE = "/images/Screenshot_20261201-154231~2.jpg";
 const BIRTHDAY_GIF = "/images/Birthday%20.gif";
@@ -51,7 +53,7 @@ function FloatingHearts() {
   );
 }
 
-// FIXED WINDOW HEADER
+// WINDOW HEADER
 
 function WindowHeader() {
   return (
@@ -79,7 +81,7 @@ function WindowHeader() {
   );
 }
 
-// WINDOW CORNER DETAILS
+// WINDOW CORNERS
 
 function WindowCorners() {
   return (
@@ -277,7 +279,7 @@ function IntroContent({
   );
 }
 
-// PREMIUM COUNTDOWN
+// COUNTDOWN
 
 function CountdownContent({ count }) {
   return (
@@ -285,14 +287,10 @@ function CountdownContent({ count }) {
 
       <WindowCorners />
 
-      {/* SOFT BACKGROUND GLOW */}
-
       <div
         className="absolute w-[240px] h-[240px] rounded-full blur-[70px]"
         style={{ background: "rgba(244,91,164,.17)" }}
       />
-
-      {/* COUNTDOWN NUMBER */}
 
       <AnimatePresence mode="wait">
         <motion.div
@@ -332,8 +330,6 @@ function CountdownContent({ count }) {
         </motion.div>
       </AnimatePresence>
 
-      {/* ANIMATED DOTS */}
-
       <div className="flex gap-3 mt-9 relative z-10">
         {[0, 1, 2].map((i) => (
           <motion.div
@@ -342,11 +338,6 @@ function CountdownContent({ count }) {
             animate={{
               scale: [0.8, 1.35, 0.8],
               opacity: [0.35, 1, 0.35],
-              boxShadow: [
-                "0 0 0px rgba(244,91,164,0)",
-                "0 0 15px rgba(244,91,164,.8)",
-                "0 0 0px rgba(244,91,164,0)",
-              ],
             }}
             transition={{
               duration: 0.9,
@@ -375,8 +366,6 @@ function LoadingContent() {
     <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#fffaf5] overflow-hidden px-5">
 
       <WindowCorners />
-
-      {/* KITTY PLANE */}
 
       <div className="relative w-full h-[190px] flex items-center justify-center overflow-hidden">
         <motion.img
@@ -407,8 +396,6 @@ function LoadingContent() {
         />
       </div>
 
-      {/* LOADING TEXT */}
-
       <motion.h2
         className="mt-4 text-center text-2xl sm:text-3xl font-bold"
         style={{
@@ -423,8 +410,6 @@ function LoadingContent() {
         <br />
         surprise...
       </motion.h2>
-
-      {/* LOADING DOTS */}
 
       <div className="flex items-center gap-3 mt-8">
         {[0, 1, 2].map((i) => (
@@ -455,8 +440,6 @@ function BirthdayWelcome({ onStart }) {
 
       <WindowCorners />
 
-      {/* BIRTHDAY GIF */}
-
       <motion.img
         src={BIRTHDAY_GIF}
         alt="Birthday sticker"
@@ -471,8 +454,6 @@ function BirthdayWelcome({ onStart }) {
           ease: "easeInOut",
         }}
       />
-
-      {/* BIRTHDAY TITLE */}
 
       <motion.h1
         className="text-3xl sm:text-4xl font-bold leading-tight mb-5"
@@ -498,8 +479,6 @@ function BirthdayWelcome({ onStart }) {
         ✨ Yes, it&apos;s YOU! A little surprise awaits... ✨
       </motion.p>
 
-      {/* START BUTTON */}
-
       <motion.button
         type="button"
         onClick={onStart}
@@ -518,9 +497,7 @@ function BirthdayWelcome({ onStart }) {
   );
 }
 
-// =====================================
 // MAIN WEBSITE
-// =====================================
 
 export default function BirthdayApp() {
   const [phase, setPhase] = useState("intro");
@@ -599,8 +576,14 @@ export default function BirthdayApp() {
     };
   }, []);
 
-  // WEBSITE PAGES FLOW:
-  // Celebration -> HappyBirthday -> PhotoGallery -> PuzzleGame -> Letter -> BalloonScratchSurprise
+  // WEBSITE PAGE FLOW:
+  // 0 Celebration
+  // 1 HappyBirthday
+  // 2 PhotoGallery
+  // 3 PuzzleGame
+  // 4 Letter
+  // 5 BalloonScratchSurprise
+  // 6 GalaxyBirthday
 
   const screens = [
     <Celebration
@@ -632,7 +615,12 @@ export default function BirthdayApp() {
 
     <BalloonScratchSurprise
       key="balloon-scratch"
-      onFinish={() => setCurrentScreen(0)}
+      onFinish={() => setCurrentScreen(6)}
+    />,
+
+    <GalaxyBirthday
+      key="galaxy-birthday"
+      onComplete={() => setCurrentScreen(0)}
     />,
   ];
 
@@ -643,8 +631,6 @@ export default function BirthdayApp() {
       className="fixed inset-0 overflow-hidden"
       style={{ background: BG }}
     >
-      {/* BACKGROUND DECORATION */}
-
       <FloatingHearts />
 
       <div
@@ -663,11 +649,10 @@ export default function BirthdayApp() {
         }}
       />
 
-      {/* ONE PERMANENT WINDOW */}
+      {/* PERMANENT WINDOW */}
 
       {isWindowPhase && (
         <div className="absolute inset-0 z-10 flex items-center justify-center p-4">
-
           <motion.div
             className="relative w-[90%] max-w-[560px] overflow-hidden rounded-lg flex flex-col"
             style={{
@@ -680,14 +665,9 @@ export default function BirthdayApp() {
             }}
             initial={false}
           >
-            {/* HEADER NEVER UNMOUNTS */}
-
             <WindowHeader />
 
-            {/* CONTENT AREA - ONLY THIS PART CHANGES */}
-
             <div className="relative flex-1 min-h-0 overflow-hidden bg-[#fffaf5]">
-
               <AnimatePresence mode="wait" initial={false}>
 
                 {/* INTRO */}
@@ -765,7 +745,7 @@ export default function BirthdayApp() {
         </div>
       )}
 
-      {/* EXISTING WEBSITE PAGES */}
+      {/* MAIN WEBSITE PAGES */}
 
       {phase === "main" && (
         <motion.div
