@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef } from "react";
 
 const CHAT_MESSAGES = [
-  "Surprise Nadima, it's me Rafee 💗",
+  "Surprise Nasima, it's me Rafee 💗",
   "I made you a whole galaxy for your birthday ✨",
   "Come on, I will show you around 🌙",
 ];
