@@ -1,110 +1,20 @@
 "use client";
-import React, { useState, useEffect, useRef, useMemo } from "react";
-
-const DEFAULT_CONFIG = {
-  recipientName: "Nasima",
-  senderName: "Rafee",
-  handle: "rafee_69",
-  birthdayDate: "08/02/2027",
-  introTitle: "Someone made a whole galaxy for you",
-  introSubtitle: "Tap to enter your birthday universe ✨",
-  planets: [
-    {
-      id: "lucky-orbit",
-      name: "Lucky Orbit",
-      icon: "🎡",
-      accent: "#ff7aa8",
-      badge: "ORBIT 01 • SPIN & WISH",
-      headline: "Your Birthday Luck",
-      subtitle: "Spin the wheel to unlock today’s cosmic blessing.",
-      rewards: [
-        "Endless soft smiles & zero bad days",
-        "Every wish you made by the candles comes true",
-        "A year full of warm coffee, music & peace",
-        "The prettiest chapter of your story starts now",
-      ],
-    },
-    {
-      id: "note-nebula",
-      name: "Note Nebula",
-      icon: "☄️",
-      accent: "#ffd166",
-      badge: "NEBULA 02 • SHOOTING NOTES",
-      headline: "Meteors Carrying Notes",
-      subtitle: "Tap any meteor to catch a hidden birthday message.",
-      meteors: [
-        { title: "Star 01", text: "Even from lightyears away, your smile is still my favorite view." },
-        { title: "Star 02", text: "You turn ordinary moments into memories worth keeping." },
-        { title: "Star 03", text: "Keep shining quietly and brightly—just the way you are." },
-        { title: "Star 04", text: "Happy 08/02/2027—may this orbit treat you gently." },
-      ],
-    },
-    {
-      id: "memory-moon",
-      name: "Memory Moon",
-      icon: "🌙",
-      accent: "#90e0ef",
-      badge: "MOON 03 • CONSTELLATION",
-      headline: "Constellation of Moments",
-      subtitle: "Connect each moonlit card to light up the sky.",
-      memories: [
-        { tag: "Chapter I", caption: "The laughter that stayed long after the day ended." },
-        { tag: "Chapter II", caption: "Small messages that somehow made everything lighter." },
-        { tag: "Chapter III", caption: "Every photo, every song, every quiet inside joke." },
-      ],
-    },
-    {
-      id: "cake-planet",
-      name: "Cake Planet",
-      icon: "🎂",
-      accent: "#c77dff",
-      badge: "FINALE 04 • LETTER & FLAME",
-      headline: "A Letter Across the Stars",
-      subtitle: "Blow out the final starlight candle for your finale.",
-      letter: [
-        "Happy Birthday,",
-        "If I could build a quiet corner of the universe just to keep your peace safe, I would name every star after the days you smiled.",
-        "Here is to new horizons, gentle mornings, and everything good finding its way to you.",
-      ],
-    },
-  ],
-};
+import React, { useState, useEffect, useRef } from "react";
 
 export default function GalaxyBirthday({
-  config = DEFAULT_CONFIG,
-  onComplete,
-  onNext,
+  recipientName = "Nasima",
+  senderName = "Rafee",
+  handle = "rafee_69",
+  onEnter,
 }) {
-  const data = useMemo(
-    () => ({
-      ...DEFAULT_CONFIG,
-      ...config,
-      planets: config?.planets?.length ? config.planets : DEFAULT_CONFIG.planets,
-    }),
-    [config]
-  );
-
-  const [stage, setStage] = useState("intro"); // "intro" | "hub" | "planet" | "finale"
-  const [activePlanetId, setActivePlanetId] = useState(null);
-  const [completedIds, setCompletedIds] = useState([]);
-
-  // Planet 1: Lucky Orbit
-  const [wheelAngle, setWheelAngle] = useState(0);
-  const [spinning, setSpinning] = useState(false);
-  const [rewardIdx, setRewardIdx] = useState(0);
-
-  // Planet 2: Note Nebula
-  const [caughtMeteors, setCaughtMeteors] = useState([]);
-  const [activeMeteor, setActiveMeteor] = useState(0);
-
-  // Planet 3: Memory Moon
-  const [litMemories, setLitMemories] = useState([0]);
-
-  // Planet 4: Cake Planet
-  const [candleLit, setCandleLit] = useState(true);
-  const [smokeVisible, setSmokeVisible] = useState(false);
-
+  const [entered, setEntered] = useState(false);
+  const [showBubble, setShowBubble] = useState(false);
   const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowBubble(true), 900);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -121,119 +31,117 @@ export default function GalaxyBirthday({
     resize();
     window.addEventListener("resize", resize);
 
-    const stars = Array.from({ length: 130 }, (_, i) => ({
-      x: Math.random(),
-      y: Math.random(),
-      r: 0.6 + Math.random() * 1.9,
-      speed: 0.00015 + Math.random() * 0.00035,
-      twinkle: Math.random() * Math.PI * 2,
-      hue: i % 5 === 0 ? "#ffd6e7" : i % 7 === 0 ? "#ffe8a3" : "#ffffff",
+    const stars = Array.from({ length: 160 }, () => ({
+      angle: Math.random() * Math.PI * 2,
+      dist: 0.08 + Math.random() * 0.85,
+      speed: 0.0008 + Math.random() * 0.0018,
+      size: 0.7 + Math.random() * 1.8,
+      streak: 6 + Math.random() * 22,
+      alpha: 0.35 + Math.random() * 0.65,
     }));
 
-    const draw = (now) => {
+    const draw = (t) => {
       const w = window.innerWidth;
       const h = window.innerHeight;
+      const cx = w * 0.5;
+      const cy = h * 0.42;
+
       ctx.clearRect(0, 0, w, h);
 
-      const bg = ctx.createRadialGradient(w * 0.5, h * 0.35, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
-      bg.addColorStop(0, "#1c1033");
-      bg.addColorStop(0.55, "#0c081b");
-      bg.addColorStop(1, "#05030d");
-      ctx.fillStyle = bg;
+      // Deep space backdrop
+      const sky = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.max(w, h) * 0.8);
+      sky.addColorStop(0, "#24133d");
+      sky.addColorStop(0.5, "#0d081d");
+      sky.addColorStop(1, "#05030c");
+      ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, h);
 
+      // Warm nebula glow behind the sun
+      const nebula = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.min(w, h) * 0.42);
+      nebula.addColorStop(0, "rgba(255, 179, 71, 0.28)");
+      nebula.addColorStop(0.45, "rgba(255, 107, 139, 0.12)");
+      nebula.addColorStop(1, "rgba(13, 8, 29, 0)");
+      ctx.fillStyle = nebula;
+      ctx.fillRect(0, 0, w, h);
+
+      // Warp / starfield streaks
       for (const s of stars) {
-        s.y = (s.y + s.speed) % 1;
-        const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now * 0.002 + s.twinkle));
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = s.hue;
+        s.dist += s.speed;
+        if (s.dist > 1.15) {
+          s.dist = 0.08;
+          s.angle = Math.random() * Math.PI * 2;
+        }
+        const radius = s.dist * Math.max(w, h) * 0.62;
+        const x = cx + Math.cos(s.angle) * radius;
+        const y = cy + Math.sin(s.angle) * radius;
+        const tailX = x - Math.cos(s.angle) * s.streak * s.dist;
+        const tailY = y - Math.sin(s.angle) * s.streak * s.dist;
+
+        ctx.strokeStyle = `rgba(255, 246, 255, ${s.alpha * (0.65 + 0.35 * Math.sin(t * 0.004 + radius))})`;
+        ctx.lineWidth = s.size;
         ctx.beginPath();
-        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(x, y);
+        ctx.stroke();
       }
-      ctx.globalAlpha = 1;
+
+      // Curved planet horizon at bottom (demo site style)
+      const horizonY = h * 0.96;
+      const horizonR = Math.max(w * 1.15, 520);
+      const planetGrad = ctx.createRadialGradient(cx, horizonY - horizonR + 70, horizonR - 140, cx, horizonY + 120, horizonR + 140);
+      planetGrad.addColorStop(0, "#ffe5ec");
+      planetGrad.addColorStop(0.12, "#9d4edd");
+      planetGrad.addColorStop(0.55, "#2b1647");
+      planetGrad.addColorStop(1, "#090514");
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, horizonY + horizonR - 58, horizonR, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "rgba(255, 194, 226, 0.55)";
+      ctx.stroke();
+
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fillStyle = planetGrad;
+      ctx.fill();
+      ctx.restore();
+
       rafId = requestAnimationFrame(draw);
     };
-    rafId = requestAnimationFrame(draw);
 
+    rafId = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
     };
   }, []);
 
-  const markCompleted = (id) => {
-    setCompletedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-  };
-
-  const openPlanet = (id) => {
-    setActivePlanetId(id);
-    setStage("planet");
-  };
-
-  const activePlanet = data.planets.find((p) => p.id === activePlanetId) || data.planets[0];
-  const allPlanetsDone = data.planets.every((p) => completedIds.includes(p.id));
-
-  const spinWheel = () => {
-    if (spinning) return;
-    setSpinning(true);
-    const nextIdx = (rewardIdx + 1 + Math.floor(Math.random() * 3)) % activePlanet.rewards.length;
-    const extra = 720 + nextIdx * 90;
-    setWheelAngle((a) => a + extra);
-    setTimeout(() => {
-      setRewardIdx(nextIdx);
-      setSpinning(false);
-      markCompleted("lucky-orbit");
-    }, 1150);
-  };
-
-  const catchMeteor = (idx) => {
-    setActiveMeteor(idx);
-    setCaughtMeteors((prev) => {
-      const next = prev.includes(idx) ? prev : [...prev, idx];
-      if (next.length >= 2) markCompleted("note-nebula");
-      return next;
-    });
-  };
-
-  const toggleMemory = (idx) => {
-    setLitMemories((prev) => {
-      const next = prev.includes(idx) ? prev : [...prev, idx];
-      if (next.length === activePlanet.memories.length) markCompleted("memory-moon");
-      return next;
-    });
-  };
-
-  const blowCandle = () => {
-    if (!candleLit) return;
-    setCandleLit(false);
-    setSmokeVisible(true);
-    markCompleted("cake-planet");
-    setTimeout(() => setSmokeVisible(false), 2600);
-  };
-
-  const handleFinish = () => {
-    if (typeof onComplete === "function") return onComplete();
-    if (typeof onNext === "function") return onNext();
+  const handleEnterClick = () => {
+    setEntered(true);
+    if (typeof onEnter === "function") onEnter();
   };
 
   return (
-    <section className="gbx-root">
+    <section className="gbi-root">
       <style>{`
-        .gbx-root {
+        .gbi-root {
           position: relative;
           min-height: 100dvh;
           width: 100%;
           overflow: hidden;
-          color: #f8f5ff;
-          font-family: Georgia, "Times New Roman", serif;
           display: flex;
+          flex-direction: column;
           align-items: center;
-          justify-content: center;
-          padding: 24px 16px;
+          justify-content: space-between;
+          padding: 44px 20px 34px;
           box-sizing: border-box;
+          color: #ffffff;
+          font-family: "Trebuchet MS", system-ui, sans-serif;
+          text-align: center;
         }
-        .gbx-stars {
+        .gbi-canvas {
           position: fixed;
           inset: 0;
           width: 100%;
@@ -241,372 +149,193 @@ export default function GalaxyBirthday({
           z-index: 0;
           pointer-events: none;
         }
-        .gbx-shell {
+        .gbi-header {
           position: relative;
           z-index: 2;
-          width: min(100%, 540px);
-          background: rgba(18, 12, 36, 0.78);
-          border: 1px solid rgba(255, 214, 236, 0.22);
-          border-radius: 28px;
-          padding: 28px 22px;
-          backdrop-filter: blur(14px);
-          box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-          text-align: center;
+          margin-top: 8px;
         }
-        .gbx-pill {
-          display: inline-block;
-          padding: 5px 14px;
-          border-radius: 999px;
-          font-size: 0.72rem;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          background: rgba(255, 122, 168, 0.16);
-          color: #ffbfd6;
-          border: 1px solid rgba(255, 122, 168, 0.35);
-          margin-bottom: 12px;
+        .gbi-title {
+          margin: 0;
+          font-size: clamp(1.7rem, 6.2vw, 2.55rem);
+          font-weight: 800;
+          line-height: 1.15;
+          letter-spacing: -0.02em;
+          text-shadow: 0 6px 28px rgba(0, 0, 0, 0.65);
         }
-        .gbx-title {
-          margin: 0 0 10px;
-          font-size: clamp(1.6rem, 5vw, 2.3rem);
-          line-height: 1.18;
-          color: #fff8fc;
+        .gbi-for {
+          margin: 12px 0 0;
+          font-size: 1rem;
+          font-weight: 600;
+          color: rgba(255, 232, 245, 0.92);
         }
-        .gbx-sub {
-          margin: 0 auto 22px;
-          max-width: 420px;
-          font-size: 0.95rem;
-          line-height: 1.55;
-          color: rgba(248, 245, 255, 0.78);
+        .gbi-center {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 14px;
+          margin: auto 0;
         }
-        .gbx-sun-bubble {
-          width: 96px;
-          height: 96px;
-          margin: 0 auto 18px;
-          border-radius: 50%;
+        .gbi-bubble {
+          padding: 9px 15px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.94);
+          color: #1b1029;
+          font-size: 0.84rem;
+          font-weight: 700;
+          box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+          opacity: 0;
+          transform: translateY(8px) scale(0.96);
+          transition: all 0.35s ease;
+        }
+        .gbi-bubble.show {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+        .gbi-sun-stage {
+          position: relative;
+          width: 142px;
+          height: 142px;
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 2.8rem;
-          background: radial-gradient(circle at 30% 30%, #fff3b0, #ff9ebb 58%, #9d4edd 100%);
-          box-shadow: 0 0 38px rgba(255, 158, 187, 0.55);
-          animation: gbxFloat 3.6s ease-in-out infinite;
+          animation: gbiBob 3.2s ease-in-out infinite;
         }
-        @keyframes gbxFloat {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-8px); }
+        .gbi-corona {
+          position: absolute;
+          inset: -14px;
+          border-radius: 50%;
+          background:
+            repeating-conic-gradient(
+              from 0deg,
+              rgba(255, 210, 92, 0.55) 0deg 8deg,
+              transparent 8deg 24deg
+            );
+          -webkit-mask-image: radial-gradient(circle, transparent 52%, #000 72%);
+          mask-image: radial-gradient(circle, transparent 52%, #000 72%);
+          animation: gbiSpin 24s linear infinite;
+          filter: blur(1px);
         }
-        .gbx-btn {
+        .gbi-sun-sphere {
+          position: relative;
+          width: 112px;
+          height: 112px;
+          border-radius: 50%;
+          background:
+            radial-gradient(circle at 32% 28%, #fffbe0 0%, #ffd166 28%, #ff7b00 68%, #b5179e 100%);
+          box-shadow:
+            0 0 38px rgba(255, 183, 77, 0.85),
+            0 0 88px rgba(255, 107, 139, 0.45),
+            inset -10px -12px 24px rgba(120, 15, 60, 0.45);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .gbi-face {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          color: #3b131e;
+          transform: translateY(2px);
+        }
+        .gbi-eyes {
+          display: flex;
+          gap: 18px;
+          font-weight: 900;
+          font-size: 0.95rem;
+        }
+        .gbi-smile {
+          width: 16px;
+          height: 8px;
+          border-bottom: 3px solid #3b131e;
+          border-radius: 0 0 14px 14px;
+        }
+        .gbi-tap-hint {
+          margin: 0;
+          font-size: 0.9rem;
+          color: rgba(255, 240, 248, 0.82);
+        }
+        .gbi-footer {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 14px;
+          margin-bottom: 6px;
+        }
+        .gbi-btn {
           border: none;
           border-radius: 999px;
-          padding: 12px 26px;
-          font-size: 0.95rem;
-          font-weight: 700;
+          padding: 13px 32px;
+          font-size: 0.98rem;
+          font-weight: 800;
+          color: #190b24;
+          background: linear-gradient(135deg, #ffe082, #ff7aa8);
+          box-shadow: 0 12px 30px rgba(255, 122, 168, 0.45);
           cursor: pointer;
-          color: #160b24;
-          background: linear-gradient(135deg, #ffd166, #ff7aa8);
-          box-shadow: 0 10px 26px rgba(255, 122, 168, 0.35);
-          transition: transform 0.18s ease, opacity 0.18s ease;
+          transition: transform 0.18s ease;
         }
-        .gbx-btn:hover:not(:disabled) { transform: translateY(-2px); }
-        .gbx-btn:disabled { opacity: 0.6; cursor: default; }
-        .gbx-ghost {
-          background: rgba(255, 255, 255, 0.08);
-          color: #f8f5ff;
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          box-shadow: none;
+        .gbi-btn:hover {
+          transform: translateY(-2px);
         }
-        .gbx-planet-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 12px;
-          margin-bottom: 18px;
+        .gbi-credit {
+          font-size: 0.82rem;
+          letter-spacing: 0.04em;
+          color: rgba(255, 232, 245, 0.72);
         }
-        .gbx-planet-card {
-          position: relative;
-          background: rgba(255, 255, 255, 0.06);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          border-radius: 20px;
-          padding: 18px 12px;
-          color: #fff;
-          cursor: pointer;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 6px;
-          transition: transform 0.18s ease, border-color 0.18s ease;
+        @keyframes gbiBob {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-9px); }
         }
-        .gbx-planet-card:hover { transform: translateY(-3px); border-color: rgba(255, 209, 102, 0.6); }
-        .gbx-planet-card.done { border-color: rgba(144, 238, 180, 0.65); background: rgba(144, 238, 180, 0.09); }
-        .gbx-check {
-          position: absolute;
-          top: 10px;
-          right: 10px;
-          font-size: 0.72rem;
-          padding: 2px 7px;
-          border-radius: 999px;
-          background: rgba(144, 238, 180, 0.22);
-          color: #b7f7ce;
+        @keyframes gbiSpin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
         }
-        .gbx-wheel {
-          width: 148px;
-          height: 148px;
-          margin: 0 auto 18px;
-          border-radius: 50%;
-          border: 4px solid #ffd166;
-          background: conic-gradient(#ff7aa8 0 90deg, #9d4edd 90deg 180deg, #4cc9f0 180deg 270deg, #f72585 270deg 360deg);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: transform 1.15s cubic-bezier(0.22, 1, 0.36, 1);
-          box-shadow: 0 0 30px rgba(255, 122, 168, 0.35);
-        }
-        .gbx-wheel-core {
-          width: 58px;
-          height: 58px;
-          border-radius: 50%;
-          background: #140b26;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 1.5rem;
-        }
-        .gbx-meteor-row, .gbx-memory-list {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 10px;
-          justify-content: center;
-          margin-bottom: 16px;
-        }
-        .gbx-chip {
-          padding: 9px 14px;
-          border-radius: 999px;
-          border: 1px solid rgba(255, 255, 255, 0.22);
-          background: rgba(255, 255, 255, 0.08);
-          color: #fff;
-          cursor: pointer;
-          font-size: 0.85rem;
-        }
-        .gbx-chip.active { background: linear-gradient(135deg, #ffd166, #ff7aa8); color: #160b24; font-weight: 700; }
-        .gbx-note-box {
-          background: rgba(255, 255, 255, 0.06);
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          border-radius: 18px;
-          padding: 16px;
-          margin-bottom: 18px;
-          line-height: 1.6;
-        }
-        .gbx-candle-wrap {
-          position: relative;
-          width: 80px;
-          height: 110px;
-          margin: 0 auto 14px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: flex-end;
-          cursor: pointer;
-        }
-        .gbx-flame {
-          width: 18px;
-          height: 28px;
-          border-radius: 50% 50% 35% 35%;
-          background: radial-gradient(circle at 50% 70%, #ff9f1c, #ffd166 55%, #fff8d6 100%);
-          box-shadow: 0 0 22px #ffd166;
-          margin-bottom: 4px;
-          animation: gbxFlicker 0.35s infinite alternate;
-        }
-        .gbx-smoke {
-          font-size: 1.2rem;
-          opacity: 0.7;
-          animation: gbxSmoke 1.8s ease-out forwards;
-        }
-        @keyframes gbxFlicker { from { transform: scale(0.95) rotate(-2deg); } to { transform: scale(1.06) rotate(3deg); } }
-        @keyframes gbxSmoke { from { transform: translateY(0); opacity: 0.75; } to { transform: translateY(-28px); opacity: 0; } }
-        .gbx-wax {
-          width: 22px;
-          height: 64px;
-          border-radius: 8px;
-          background: linear-gradient(180deg, #fff5f8, #ff8fab);
-        }
-        .gbx-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-        .gbx-meta { margin-top: 16px; font-size: 0.78rem; color: rgba(255, 214, 236, 0.65); }
       `}</style>
 
-      <canvas ref={canvasRef} className="gbx-stars" aria-hidden="true" />
+      <canvas ref={canvasRef} className="gbi-canvas" aria-hidden="true" />
 
-      <div className="gbx-shell">
-        {stage === "intro" && (
-          <>
-            <span className="gbx-pill">BIRTHDAY GALAXY • {data.birthdayDate}</span>
-            <div className="gbx-sun-bubble" aria-hidden="true">☀️</div>
-            <h2 className="gbx-title">{data.introTitle}</h2>
-            <p className="gbx-sub">
-              For {data.recipientName} — {data.introSubtitle}
-            </p>
-            <div className="gbx-actions">
-              <button type="button" className="gbx-btn" onClick={() => setStage("hub")}>
-                Enter Galaxy ✨
-              </button>
-            </div>
-          </>
-        )}
+      <header className="gbi-header">
+        <h1 className="gbi-title">
+          Someone made a whole galaxy
+          <br />
+          for you
+        </h1>
+        <p className="gbi-for">For {recipientName}</p>
+      </header>
 
-        {stage === "hub" && (
-          <>
-            <span className="gbx-pill">
-              ORBITS EXPLORED: {completedIds.length}/{data.planets.length}
-            </span>
-            <h2 className="gbx-title">Choose a Planet</h2>
-            <p className="gbx-sub">Visit all four stops to unlock the finale.</p>
-
-            <div className="gbx-planet-grid">
-              {data.planets.map((planet) => {
-                const done = completedIds.includes(planet.id);
-                return (
-                  <button
-                    key={planet.id}
-                    type="button"
-                    className={`gbx-planet-card ${done ? "done" : ""}`}
-                    onClick={() => openPlanet(planet.id)}
-                  >
-                    {done && <span className="gbx-check">✓ Done</span>}
-                    <span style={{ fontSize: "1.9rem" }}>{planet.icon}</span>
-                    <strong>{planet.name}</strong>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="gbx-actions">
-              <button
-                type="button"
-                className="gbx-btn"
-                disabled={!allPlanetsDone}
-                onClick={() => setStage("finale")}
-              >
-                {allPlanetsDone ? "Open Finale 🌟" : "Complete All Planets First"}
-              </button>
-            </div>
-          </>
-        )}
-
-        {stage === "planet" && activePlanet && (
-          <>
-            <span className="gbx-pill">{activePlanet.badge}</span>
-            <h2 className="gbx-title">{activePlanet.headline}</h2>
-            <p className="gbx-sub">{activePlanet.subtitle}</p>
-
-            {activePlanet.id === "lucky-orbit" && (
-              <>
-                <div className="gbx-wheel" style={{ transform: `rotate(${wheelAngle}deg)` }}>
-                  <div className="gbx-wheel-core">✨</div>
-                </div>
-                <div className="gbx-note-box">
-                  {activePlanet.rewards[rewardIdx]}
-                </div>
-                <div className="gbx-actions" style={{ marginBottom: 14 }}>
-                  <button type="button" className="gbx-btn" onClick={spinWheel} disabled={spinning}>
-                    {spinning ? "Spinning..." : "Spin Lucky Wheel 🎡"}
-                  </button>
-                </div>
-              </>
-            )}
-
-            {activePlanet.id === "note-nebula" && (
-              <>
-                <div className="gbx-meteor-row">
-                  {activePlanet.meteors.map((m, i) => (
-                    <button
-                      key={m.title}
-                      type="button"
-                      className={`gbx-chip ${activeMeteor === i ? "active" : ""}`}
-                      onClick={() => catchMeteor(i)}
-                    >
-                      {caughtMeteors.includes(i) ? "✦ " : "☄️ "}
-                      {m.title}
-                    </button>
-                  ))}
-                </div>
-                <div className="gbx-note-box">
-                  {activePlanet.meteors[activeMeteor].text}
-                </div>
-              </>
-            )}
-
-            {activePlanet.id === "memory-moon" && (
-              <>
-                <div className="gbx-memory-list">
-                  {activePlanet.memories.map((mem, i) => (
-                    <button
-                      key={mem.tag}
-                      type="button"
-                      className={`gbx-chip ${litMemories.includes(i) ? "active" : ""}`}
-                      onClick={() => toggleMemory(i)}
-                    >
-                      {litMemories.includes(i) ? "🌕 " : "🌙 "}
-                      {mem.tag}
-                    </button>
-                  ))}
-                </div>
-                <div className="gbx-note-box">
-                  {litMemories.map((i) => (
-                    <p key={i} style={{ margin: "0 0 8px" }}>
-                      <strong>{activePlanet.memories[i].tag}:</strong> {activePlanet.memories[i].caption}
-                    </p>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {activePlanet.id === "cake-planet" && (
-              <>
-                <div className="gbx-note-box">
-                  {activePlanet.letter.map((line, i) => (
-                    <p key={i} style={{ margin: "0 0 8px" }}>{line}</p>
-                  ))}
-                </div>
-                <div className="gbx-candle-wrap" onClick={blowCandle} role="button" tabIndex={0} aria-label="Blow out candle">
-                  {candleLit ? <div className="gbx-flame" /> : smokeVisible ? <div className="gbx-smoke">💨</div> : null}
-                  <div className="gbx-wax" />
-                </div>
-                <p className="gbx-sub" style={{ marginBottom: 14 }}>
-                  {candleLit ? "Tap the flame to make your wish ✨" : "Wish sent into orbit ♡"}
-                </p>
-              </>
-            )}
-
-            <div className="gbx-actions">
-              <button type="button" className="gbx-btn gbx-ghost" onClick={() => setStage("hub")}>
-                ← Back to Galaxy
-              </button>
-            </div>
-          </>
-        )}
-
-        {stage === "finale" && (
-          <>
-            <span className="gbx-pill">HAPPY BIRTHDAY • {data.birthdayDate}</span>
-            <h2 className="gbx-title">Happy Birthday, {data.recipientName} 🎂✨</h2>
-            <p className="gbx-sub">
-              Every orbit in this galaxy led back to you. Wishing you a year filled with warmth, light, and everything you hope for.
-            </p>
-            <div className="gbx-actions">
-              <button type="button" className="gbx-btn gbx-ghost" onClick={() => setStage("hub")}>
-                Replay Galaxy
-              </button>
-              {(onComplete || onNext) && (
-                <button type="button" className="gbx-btn" onClick={handleFinish}>
-                  Continue →
-                </button>
-              )}
-            </div>
-          </>
-        )}
-
-        <div className="gbx-meta">
-          {data.senderName} • @{data.handle}
+      <div className="gbi-center">
+        <div className={`gbi-bubble ${showBubble ? "show" : ""}`}>
+          {entered ? "Let’s go ✨" : "Ready for your surprise? ☀️"}
         </div>
+
+        <div className="gbi-sun-stage" aria-hidden="true">
+          <div className="gbi-corona" />
+          <div className="gbi-sun-sphere">
+            <div className="gbi-face">
+              <div className="gbi-eyes">
+                <span>•</span>
+                <span>•</span>
+              </div>
+              <div className="gbi-smile" />
+            </div>
+          </div>
+        </div>
+
+        <p className="gbi-tap-hint">Tap to enter your birthday universe</p>
       </div>
+
+      <footer className="gbi-footer">
+        <button type="button" className="gbi-btn" onClick={handleEnterClick}>
+          Enter Galaxy
+        </button>
+        <div className="gbi-credit">
+          {senderName} @{handle}
+        </div>
+      </footer>
     </section>
   );
 }
