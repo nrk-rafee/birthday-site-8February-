@@ -1,19 +1,21 @@
 
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-
-const CHAT_MESSAGES = [
-  "Surprise Nasima, it's me Rafee 💗",
-  "I made you a whole galaxy for your birthday ✨",
-  "Come on, I will show you around 🌙",
-];
+import React, { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { AnimatePresence, motion } from "motion/react";
 
 const PLANETS = [
-  { id: "lucky-orbit", name: "Lucky Orbit", icon: "🎡", top: "25%", left: "21%" },
-  { id: "note-nebula", name: "Note Nebula", icon: "💌", top: "23%", left: "79%" },
-  { id: "memory-moon", name: "Memory Moon", icon: "🌙", top: "51%", left: "19%" },
-  { id: "cake-planet", name: "Cake Planet", icon: "🎂", top: "51%", left: "81%" },
+  { id: "lucky-orbit", name: "Lucky Orbit", subtitle: "A little luck is waiting", color: "#ffb45e", position: [-4, 1.1, 0] },
+  { id: "note-nebula", name: "Note Nebula", subtitle: "Messages from the universe", color: "#d18bff", position: [4, 1.2, -1] },
+  { id: "memory-moon", name: "Memory Moon", subtitle: "Little moments to remember", color: "#8cbcff", position: [-3, -2, -1] },
+  { id: "cake-planet", name: "Cake Planet", subtitle: "Make a birthday wish", color: "#ff80bd", position: [3, -2, 0] },
+];
+
+const MESSAGES = [
+  "Surprise Nasima, it's me Rafee 💗",
+  "I made you a whole galaxy for your birthday ✨",
+  "Come on, let me show you around 🌙",
 ];
 
 const NOTES = [
@@ -21,1263 +23,1635 @@ const NOTES = [
   "May your life always shine brighter than the stars. ✨",
   "You deserve all the happiness in this universe. 🌸",
   "Some people are like sunshine. You are one of them. ☀️",
-  "Keep smiling, because your smile is precious. 💕",
+  "Never stop being the beautiful person you are. 💕",
+  "A little reminder: you are special. 🌙",
 ];
 
 const MEMORIES = [
-  "A beautiful beginning 🌷",
-  "Little moments, big memories 💗",
-  "Every smile tells a story ✨",
-  "A chapter worth remembering 🌙",
-  "The best is yet to come 🌸",
+  "Some moments become beautiful memories without even trying. 🌷",
+  "A little smile can make an ordinary day unforgettable. 💗",
+  "Every little moment has its own magic. ✨",
+  "Some chapters are worth reading again and again. 🌙",
+  "May the next chapter be even more beautiful. 🌸",
 ];
 
-export default function GalaxyBirthday({
-  recipientName = "Nadima",
-  senderName = "Rafee",
-  handle = "rafee_69",
-  onSelectPlanet,
-}) {
-  const [msgIndex, setMsgIndex] = useState(-1);
-  const [docked, setDocked] = useState(false);
-  const [activePlanet, setActivePlanet] = useState(null);
-  const [spinning, setSpinning] = useState(false);
-  const [wheelResult, setWheelResult] = useState("");
-  const [revealedNotes, setRevealedNotes] = useState([]);
-  const [revealedMemories, setRevealedMemories] = useState([]);
-  const [letterOpen, setLetterOpen] = useState(false);
-  const [cakeLit, setCakeLit] = useState(false);
+function makePlanet(radius, color, roughness = 0.85) {
+  const geometry = new THREE.SphereGeometry(radius, 48, 48);
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    roughness,
+    metalness: 0.12,
+  });
 
+  return new THREE.Mesh(geometry, material);
+}
+
+function createGalaxyScene(canvas) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#070414");
+  scene.fog = new THREE.FogExp2("#09051b", 0.025);
+
+  const camera = new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    100
+  );
+
+  camera.position.set(0, 0, 13);
+
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: "high-performance",
+  });
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.35;
+
+  scene.add(new THREE.AmbientLight("#a99bff", 1.6));
+
+  const purpleLight = new THREE.PointLight("#a855f7", 100, 35);
+  purpleLight.position.set(-5, 4, 5);
+  scene.add(purpleLight);
+
+  const blueLight = new THREE.PointLight("#3b82f6", 90, 35);
+  blueLight.position.set(5, -3, 4);
+  scene.add(blueLight);
+
+  const pinkLight = new THREE.PointLight("#ff65b5", 75, 25);
+  pinkLight.position.set(0, 5, -3);
+  scene.add(pinkLight);
+
+  // Star field
+  const starCount = 1300;
+  const starPositions = new Float32Array(starCount * 3);
+  const starSizes = new Float32Array(starCount);
+
+  for (let i = 0; i < starCount; i++) {
+    starPositions[i * 3] = (Math.random() - 0.5) * 65;
+    starPositions[i * 3 + 1] = (Math.random() - 0.5) * 45;
+    starPositions[i * 3 + 2] = -Math.random() * 35;
+    starSizes[i] = Math.random() * 1.8 + 0.3;
+  }
+
+  const starGeometry = new THREE.BufferGeometry();
+  starGeometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(starPositions, 3)
+  );
+
+  const starMaterial = new THREE.PointsMaterial({
+    color: "#ffffff",
+    size: 0.055,
+    transparent: true,
+    opacity: 0.9,
+    sizeAttenuation: true,
+  });
+
+  const stars = new THREE.Points(starGeometry, starMaterial);
+  scene.add(stars);
+
+  // Nebula clouds
+  const nebulaGroup = new THREE.Group();
+
+  [
+    { color: "#7928ca", x: -5, y: 3, scale: 3.5 },
+    { color: "#e84393", x: 5, y: -2, scale: 3 },
+    { color: "#3155c9", x: 0, y: -5, scale: 4 },
+  ].forEach((item) => {
+    const cloud = new THREE.Mesh(
+      new THREE.SphereGeometry(item.scale, 24, 24),
+      new THREE.MeshBasicMaterial({
+        color: item.color,
+        transparent: true,
+        opacity: 0.11,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+
+    cloud.position.set(item.x, item.y, -10);
+    nebulaGroup.add(cloud);
+  });
+
+  scene.add(nebulaGroup);
+
+  // Central glowing planet
+  const centralGroup = new THREE.Group();
+  const centralPlanet = makePlanet(1.35, "#a34bd8", 0.55);
+  centralGroup.add(centralPlanet);
+
+  const atmosphere = new THREE.Mesh(
+    new THREE.SphereGeometry(1.48, 48, 48),
+    new THREE.MeshBasicMaterial({
+      color: "#c77dff",
+      transparent: true,
+      opacity: 0.13,
+      side: THREE.BackSide,
+    })
+  );
+
+  centralGroup.add(atmosphere);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(2.05, 0.035, 12, 120),
+    new THREE.MeshBasicMaterial({
+      color: "#e7b7ff",
+      transparent: true,
+      opacity: 0.8,
+    })
+  );
+
+  ring.rotation.x = Math.PI / 2.7;
+  centralGroup.add(ring);
+  scene.add(centralGroup);
+
+  // Four individual planets
+  const planetGroup = new THREE.Group();
+  const planetMeshes = [];
+
+  PLANETS.forEach((planet, index) => {
+    const group = new THREE.Group();
+    const sphere = makePlanet(
+      index % 2 === 0 ? 0.62 : 0.7,
+      planet.color
+    );
+
+    group.add(sphere);
+
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(index % 2 === 0 ? 0.72 : 0.8, 32, 32),
+      new THREE.MeshBasicMaterial({
+        color: planet.color,
+        transparent: true,
+        opacity: 0.15,
+        side: THREE.BackSide,
+      })
+    );
+
+    group.add(glow);
+
+    const orbitRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.018, 8, 80),
+      new THREE.MeshBasicMaterial({
+        color: planet.color,
+        transparent: true,
+        opacity: 0.65,
+      })
+    );
+
+    orbitRing.rotation.x = Math.PI / 2.5;
+    group.add(orbitRing);
+
+    group.position.set(...planet.position);
+    group.userData.index = index;
+
+    planetGroup.add(group);
+    planetMeshes.push(group);
+  });
+
+  scene.add(planetGroup);
+
+  // Cake objects
+  const cakeGroup = new THREE.Group();
+
+  const cakeBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.3, 0.65, 48),
+    new THREE.MeshStandardMaterial({
+      color: "#ff85bd",
+      roughness: 0.45,
+    })
+  );
+
+  cakeBase.position.y = 0;
+  cakeGroup.add(cakeBase);
+
+  const cakeTop = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 1.05, 0.48, 48),
+    new THREE.MeshStandardMaterial({
+      color: "#ffe2f0",
+      roughness: 0.4,
+    })
+  );
+
+  cakeTop.position.y = 0.55;
+  cakeGroup.add(cakeTop);
+
+  const icing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.92, 0.12, 16, 80),
+    new THREE.MeshStandardMaterial({ color: "#ffffff" })
+  );
+
+  icing.rotation.x = Math.PI / 2;
+  icing.position.y = 0.78;
+  cakeGroup.add(icing);
+
+  const candles = [];
+
+  for (let i = 0; i < 5; i++) {
+    const candle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.045, 0.65, 12),
+      new THREE.MeshStandardMaterial({
+        color: i % 2 ? "#b68cff" : "#ffdb75",
+      })
+    );
+
+    candle.position.set((i - 2) * 0.32, 1.22, 0);
+    cakeGroup.add(candle);
+
+    const flame = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 16, 16),
+      new THREE.MeshBasicMaterial({ color: "#ffb52e" })
+    );
+
+    flame.position.set((i - 2) * 0.32, 1.6, 0);
+    flame.scale.y = 1.7;
+    cakeGroup.add(flame);
+    candles.push(flame);
+  }
+
+  cakeGroup.position.set(0, -1.5, 1);
+  cakeGroup.visible = false;
+  scene.add(cakeGroup);
+
+  const clock = new THREE.Clock();
+
+  let animationFrame = 0;
+  let disposed = false;
+
+  const resize = () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+  };
+
+  window.addEventListener("resize", resize);
+
+  const animate = () => {
+    if (disposed) return;
+
+    animationFrame = requestAnimationFrame(animate);
+
+    const elapsed = clock.getElapsedTime();
+
+    stars.rotation.y = elapsed * 0.008;
+    stars.rotation.x = Math.sin(elapsed * 0.1) * 0.04;
+
+    centralGroup.rotation.y = elapsed * 0.16;
+    centralGroup.position.y = Math.sin(elapsed * 0.6) * 0.12;
+
+    ring.rotation.z = elapsed * 0.12;
+
+    planetMeshes.forEach((planet, index) => {
+      planet.rotation.y = elapsed * (0.2 + index * 0.04);
+      planet.position.y =
+        PLANETS[index].position[1] +
+        Math.sin(elapsed * 0.8 + index) * 0.13;
+    });
+
+    nebulaGroup.rotation.z = Math.sin(elapsed * 0.08) * 0.08;
+
+    cakeGroup.rotation.y = Math.sin(elapsed * 0.45) * 0.12;
+    cakeGroup.position.y = -1.5 + Math.sin(elapsed * 1.1) * 0.1;
+
+    candles.forEach((flame, index) => {
+      flame.scale.y = 1.5 + Math.sin(elapsed * 9 + index) * 0.35;
+    });
+
+    renderer.render(scene, camera);
+  };
+
+  animate();
+
+  return {
+    scene,
+    camera,
+    renderer,
+    centralGroup,
+    planetGroup,
+    planetMeshes,
+    cakeGroup,
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(animationFrame);
+      window.removeEventListener("resize", resize);
+
+      scene.traverse((object) => {
+        if (object.geometry) object.geometry.dispose();
+
+        if (object.material) {
+          const materials = Array.isArray(object.material)
+            ? object.material
+            : [object.material];
+
+          materials.forEach((material) => material.dispose());
+        }
+      });
+
+      renderer.dispose();
+    },
+  };
+}
+
+function GalaxyBackground({ activeScene }) {
   const canvasRef = useRef(null);
-  const spinTimer = useRef(null);
-
-  // MESSAGE FLOW
+  const worldRef = useRef(null);
 
   useEffect(() => {
-    if (msgIndex !== CHAT_MESSAGES.length - 1) return;
+    if (!canvasRef.current) return;
 
-    const timer = setTimeout(() => setDocked(true), 900);
-
-    return () => clearTimeout(timer);
-  }, [msgIndex]);
-
-  // GALAXY BACKGROUND
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let rafId;
-    let width = 0;
-    let height = 0;
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      width = window.innerWidth;
-      height = window.innerHeight;
-
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    resize();
-    window.addEventListener("resize", resize);
-
-    const stars = Array.from({ length: 230 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      size: Math.random() * 1.8 + 0.3,
-      speed: Math.random() * 0.0004 + 0.0001,
-      alpha: Math.random() * 0.7 + 0.2,
-      phase: Math.random() * Math.PI * 2,
-    }));
-
-    const shootingStars = Array.from({ length: 5 }, () => ({
-      x: Math.random(),
-      y: Math.random() * 0.7,
-      speed: Math.random() * 0.003 + 0.001,
-      active: false,
-      timer: Math.random() * 400,
-    }));
-
-    const draw = (time) => {
-      const cx = width * 0.5;
-      const cy = docked ? height * 0.49 : height * 0.44;
-
-      ctx.clearRect(0, 0, width, height);
-
-      // Deep galaxy background
-
-      const sky = ctx.createRadialGradient(
-        cx, cy, 10, cx, cy, Math.max(width, height) * 0.85
-      );
-
-      sky.addColorStop(0, "#25113d");
-      sky.addColorStop(0.35, "#160b2b");
-      sky.addColorStop(0.7, "#0b0718");
-      sky.addColorStop(1, "#03020a");
-
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, width, height);
-
-      // Nebula clouds
-
-      const clouds = [
-        [width * 0.2, height * 0.35, 180, "rgba(119,48,183,0.12)"],
-        [width * 0.85, height * 0.48, 200, "rgba(226,72,165,0.09)"],
-        [width * 0.5, height * 0.8, 230, "rgba(78,58,190,0.12)"],
-      ];
-
-      clouds.forEach(([x, y, radius, color]) => {
-        const gradient = ctx.createRadialGradient(
-          x, y, 0, x, y, radius
-        );
-        gradient.addColorStop(0, color);
-        gradient.addColorStop(1, "transparent");
-
-        ctx.fillStyle = gradient;
-        ctx.fillRect(0, 0, width, height);
-      });
-
-      // Twinkling stars
-
-      stars.forEach((star) => {
-        star.y -= star.speed;
-
-        if (star.y < 0) {
-          star.y = 1;
-          star.x = Math.random();
-        }
-
-        const opacity =
-          star.alpha * (0.5 + 0.5 * Math.sin(time * 0.002 + star.phase));
-
-        ctx.beginPath();
-        ctx.arc(
-          star.x * width,
-          star.y * height,
-          star.size,
-          0,
-          Math.PI * 2
-        );
-
-        ctx.fillStyle = `rgba(255,240,255,${opacity})`;
-        ctx.fill();
-      });
-
-      // Shooting stars
-
-      shootingStars.forEach((star) => {
-        star.timer--;
-
-        if (star.timer <= 0 && !star.active) {
-          star.active = true;
-          star.x = Math.random();
-          star.y = Math.random() * 0.6;
-        }
-
-        if (star.active) {
-          const x = star.x * width;
-          const y = star.y * height;
-
-          const gradient = ctx.createLinearGradient(
-            x, y, x - 65, y + 45
-          );
-
-          gradient.addColorStop(0, "rgba(255,255,255,0.9)");
-          gradient.addColorStop(1, "rgba(255,255,255,0)");
-
-          ctx.strokeStyle = gradient;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x - 65, y + 45);
-          ctx.stroke();
-
-          star.x += star.speed;
-          star.y += star.speed * 0.7;
-
-          if (star.x > 1.2) {
-            star.active = false;
-            star.timer = 200 + Math.random() * 400;
-          }
-        }
-      });
-
-      // Distant glowing planet horizon
-
-      const horizonY = height * 0.96;
-      const radius = Math.max(width * 1.15, 520);
-
-      const planetGradient = ctx.createRadialGradient(
-        cx,
-        horizonY - radius + 70,
-        radius - 140,
-        cx,
-        horizonY + 120,
-        radius + 140
-      );
-
-      planetGradient.addColorStop(0, "#ffe0ec");
-      planetGradient.addColorStop(0.1, "#9148c4");
-      planetGradient.addColorStop(0.45, "#3a205f");
-      planetGradient.addColorStop(1, "#090513");
-
-      ctx.save();
-
-      ctx.beginPath();
-      ctx.arc(
-        cx,
-        horizonY + radius - 58,
-        radius,
-        Math.PI * 1.15,
-        Math.PI * 1.85
-      );
-
-      ctx.strokeStyle = "rgba(255,190,236,0.6)";
-      ctx.lineWidth = 2;
-      ctx.shadowColor = "#e8a5ff";
-      ctx.shadowBlur = 20;
-      ctx.stroke();
-
-      ctx.lineTo(width, height);
-      ctx.lineTo(0, height);
-      ctx.closePath();
-
-      ctx.fillStyle = planetGradient;
-      ctx.fill();
-
-      ctx.restore();
-
-      rafId = requestAnimationFrame(draw);
-    };
-
-    rafId = requestAnimationFrame(draw);
+    const world = createGalaxyScene(canvasRef.current);
+    worldRef.current = world;
 
     return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
+      world.dispose();
+      worldRef.current = null;
     };
-  }, [docked]);
+  }, []);
 
-  // INTRO MESSAGE CONTROLS
+  useEffect(() => {
+    const world = worldRef.current;
+    if (!world) return;
 
-  const handleScreenTap = () => {
-    if (docked || activePlanet) return;
+    const isMap = activeScene === "map";
+    const isCake = activeScene === "cake" || activeScene === "finale";
 
-    setMsgIndex((prev) =>
-      prev < CHAT_MESSAGES.length - 1 ? prev + 1 : prev
-    );
-  };
+    world.centralGroup.visible =
+      activeScene === "welcome" || isMap;
 
-  const handleEnter = (e) => {
-    e.stopPropagation();
+    world.planetGroup.visible = isMap;
+    world.cakeGroup.visible = isCake;
 
-    if (msgIndex < CHAT_MESSAGES.length - 1) {
-      setMsgIndex((prev) => prev + 1);
+    if (activeScene === "welcome") {
+      world.camera.position.set(0, 0, 13);
+    } else if (isMap) {
+      world.camera.position.set(0, 0, 13);
+    } else if (isCake) {
+      world.camera.position.set(0, 0, 8);
     } else {
-      setDocked(true);
+      world.camera.position.set(0, 0, 13);
     }
-  };
 
-  // PLANET NAVIGATION
+    world.camera.lookAt(0, 0, 0);
+  }, [activeScene]);
 
-  const openPlanet = (planet) => {
-    setActivePlanet(planet.id);
+  return <canvas ref={canvasRef} className="gb-canvas" />;
+}
 
-    if (typeof onSelectPlanet === "function") {
-      onSelectPlanet(planet.id);
-    }
-  };
+function SceneTitle({ eyebrow, title, description }) {
+  return (
+    <motion.div
+      className="gb-scene-title"
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -12 }}
+    >
+      <span className="gb-eyebrow">{eyebrow}</span>
+      <h2>{title}</h2>
+      <p>{description}</p>
+    </motion.div>
+  );
+}
 
-  const closePlanet = () => {
-    setActivePlanet(null);
-  };
+function LuckyOrbit({ onBack }) {
+  const [spinning, setSpinning] = useState(false);
+  const [rotation, setRotation] = useState(0);
+  const [result, setResult] = useState("");
 
-  // LUCKY WHEEL
+  const rewards = [
+    "A year full of happiness 💗",
+    "Endless beautiful memories ✨",
+    "All your dreams come true 🌙",
+    "A thousand reasons to smile 🌸",
+    "A magical new chapter 💫",
+    "Lots of love and laughter 💕",
+  ];
 
-  const spinWheel = () => {
+  const spin = () => {
     if (spinning) return;
 
     setSpinning(true);
-    setWheelResult("");
+    setResult("");
 
-    const results = [
-      "A day full of happiness! 💗",
-      "A universe of beautiful dreams! ✨",
-      "Endless smiles for you! 🌸",
-      "Lots of love and blessings! 💕",
-      "Your wishes come true! 🌙",
-      "A magical year awaits you! 🎂",
-    ];
+    const extra = 1800 + Math.random() * 1200;
+    setRotation((old) => old + extra);
 
-    const selected = results[
-      Math.floor(Math.random() * results.length)
-    ];
-
-    spinTimer.current = setTimeout(() => {
+    setTimeout(() => {
+      setResult(rewards[Math.floor(Math.random() * rewards.length)]);
       setSpinning(false);
-      setWheelResult(selected);
-    }, 3500);
+    }, 4200);
   };
-
-  // NOTES
-
-  const revealNote = (index) => {
-    setRevealedNotes((prev) =>
-      prev.includes(index) ? prev : [...prev, index]
-    );
-  };
-
-  // MEMORIES
-
-  const revealMemory = (index) => {
-    setRevealedMemories((prev) =>
-      prev.includes(index) ? prev : [...prev, index]
-    );
-  };
-
-  useEffect(() => {
-    return () => clearTimeout(spinTimer.current);
-  }, []);
-
-  const visibleMessages =
-    msgIndex >= 0
-      ? CHAT_MESSAGES.slice(0, msgIndex + 1)
-      : [];
 
   return (
-    <section className="gbi-root" onClick={handleScreenTap}>
-      <style>{`
+    <div className="gb-subscene">
+      <SceneTitle
+        eyebrow="PLANET 01 · LUCKY ORBIT"
+        title="A little spin of happiness"
+        description="The universe has a little birthday wish for you."
+      />
 
-        .gbi-root {
+      <div className="gb-wheel-wrap">
+        <motion.div
+          className="gb-wheel"
+          animate={{ rotate: rotation }}
+          transition={{
+            duration: 4.2,
+            ease: [0.12, 0.75, 0.15, 1],
+          }}
+        >
+          {rewards.map((reward, index) => (
+            <div
+              key={index}
+              className="gb-wheel-slice"
+              style={{
+                transform: `rotate(${index * 60}deg)`,
+                background: index % 2
+                  ? "linear-gradient(90deg,#7133a0,#b96ce8)"
+                  : "linear-gradient(90deg,#a52f85,#ec72b7)",
+              }}
+            >
+              <span>{["♥", "✦", "☾", "✧", "★", "♡"][index]}</span>
+            </div>
+          ))}
+          <div className="gb-wheel-center">✦</div>
+        </motion.div>
+        <div className="gb-wheel-pointer">▼</div>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {result && (
+          <motion.div
+            className="gb-result"
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: 1, scale: 1 }}
+          >
+            {result}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <button
+        className="gb-button"
+        onClick={spin}
+        disabled={spinning}
+      >
+        {spinning ? "SPINNING..." : "SPIN YOUR LUCK ✨"}
+      </button>
+
+      <button className="gb-back" onClick={onBack}>
+        ← Back to Galaxy
+      </button>
+    </div>
+  );
+}
+
+function MemoryMoon({ onBack }) {
+  const [selected, setSelected] = useState(null);
+
+  return (
+    <div className="gb-subscene">
+      <SceneTitle
+        eyebrow="PLANET 02 · MEMORY MOON"
+        title="Little moments, forever"
+        description="Touch a glowing star to discover a little memory."
+      />
+
+      <div className="gb-memory-sky">
+        <div className="gb-moon">☾</div>
+
+        {MEMORIES.map((memory, index) => (
+          <motion.button
+            key={index}
+            className={`gb-memory-star star-${index}`}
+            onClick={() => setSelected(index)}
+            animate={{
+              opacity: [0.55, 1, 0.55],
+              scale: [0.85, 1.2, 0.85],
+            }}
+            transition={{
+              duration: 1.8 + index * 0.3,
+              repeat: Infinity,
+            }}
+          >
+            ✦
+          </motion.button>
+        ))}
+      </div>
+
+      <AnimatePresence mode="wait">
+        {selected !== null && (
+          <motion.div
+            className="gb-message-card"
+            initial={{ opacity: 0, y: 20, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <span>✧ A LITTLE MEMORY ✧</span>
+            <p>{MEMORIES[selected]}</p>
+            <button onClick={() => setSelected(null)}>Close</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <button className="gb-back" onClick={onBack}>
+        ← Back to Galaxy
+      </button>
+    </div>
+  );
+}
+
+function NoteNebula({ onBack }) {
+  const [selected, setSelected] = useState(null);
+
+  return (
+    <div className="gb-subscene">
+      <SceneTitle
+        eyebrow="PLANET 03 · NOTE NEBULA"
+        title="Letters from the stars"
+        description="Open a floating space crystal. Each one has a message."
+      />
+
+      <div className="gb-notes">
+        {NOTES.map((note, index) => (
+          <motion.button
+            key={index}
+            className="gb-note-rock"
+            style={{ "--rock-index": index }}
+            animate={{
+              y: [0, -12, 0],
+              rotate: [-5, 5, -5],
+            }}
+            transition={{
+              duration: 3 + index * 0.3,
+              repeat: Infinity,
+            }}
+            onClick={() => setSelected(index)}
+          >
+            <span>✧</span>
+            <small>MESSAGE {index + 1}</small>
+          </motion.button>
+        ))}
+      </div>
+
+      <AnimatePresence>
+        {selected !== null && (
+          <motion.div
+            className="gb-message-card"
+            initial={{ opacity: 0, scale: 0.75 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+          >
+            <span>✦ A MESSAGE FOR YOU ✦</span>
+            <p>{NOTES[selected]}</p>
+            <button onClick={() => setSelected(null)}>Close</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <button className="gb-back" onClick={onBack}>
+        ← Back to Galaxy
+      </button>
+    </div>
+  );
+}
+
+function CakePlanet({ recipientName, onFinish, onBack }) {
+  const [wished, setWished] = useState(false);
+
+  return (
+    <div className="gb-subscene gb-cake-scene">
+      <SceneTitle
+        eyebrow="PLANET 04 · CAKE PLANET"
+        title={`Make a wish, ${recipientName}!`}
+        description="A little birthday magic is waiting for you."
+      />
+
+      <div className="gb-cake-stage">
+        <div className="gb-cake-glow" />
+
+        <div className="gb-cake-emoji">
+          <div className="gb-cake-candles">🕯️ 🕯️ 🕯️</div>
+          <div className="gb-cake-top">✦ ✧ ✦</div>
+          <div className="gb-cake-body">🎂</div>
+          <div className="gb-cake-platform" />
+        </div>
+      </div>
+
+      <motion.button
+        className="gb-button"
+        whileTap={{ scale: 0.95 }}
+        onClick={() => {
+          setWished(true);
+          setTimeout(onFinish, 1800);
+        }}
+        disabled={wished}
+      >
+        {wished ? "YOUR WISH IS ON ITS WAY ✨" : "MAKE A WISH"}
+      </motion.button>
+
+      <button className="gb-back" onClick={onBack}>
+        ← Back to Galaxy
+      </button>
+
+      <AnimatePresence>
+        {wished && (
+          <motion.div
+            className="gb-wish-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+          >
+            <motion.div
+              initial={{ scale: 0.3 }}
+              animate={{ scale: 1 }}
+            >
+              ✨
+              <h2>Wish sent to the universe!</h2>
+              <p>May something beautiful find its way to you.</p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Finale({ recipientName, senderName, onRestart }) {
+  return (
+    <motion.div
+      className="gb-finale"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+    >
+      <div className="gb-fireworks">
+        {Array.from({ length: 30 }).map((_, index) => (
+          <motion.span
+            key={index}
+            style={{
+              left: `${Math.random() * 100}%`,
+              top: `${Math.random() * 85}%`,
+            }}
+            animate={{
+              opacity: [0, 1, 0],
+              scale: [0, 2.5, 0],
+              y: [0, -35, 0],
+            }}
+            transition={{
+              duration: 2 + Math.random() * 2,
+              repeat: Infinity,
+              delay: Math.random() * 2,
+            }}
+          >
+            ✦
+          </motion.span>
+        ))}
+      </div>
+
+      <motion.div
+        className="gb-final-cake"
+        animate={{ y: [0, -12, 0], rotate: [-3, 3, -3] }}
+        transition={{ duration: 3, repeat: Infinity }}
+      >
+        🎂
+      </motion.div>
+
+      <motion.h1
+        initial={{ opacity: 0, scale: 0.6 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 1 }}
+      >
+        HAPPY
+        <br />
+        BIRTHDAY!
+      </motion.h1>
+
+      <h2>{recipientName} ✨</h2>
+
+      <p>
+        May your days be filled with beautiful surprises,
+        endless laughter and dreams that come true.
+        You deserve all the happiness in this universe.
+      </p>
+
+      <p className="gb-final-sign">With love, {senderName} 💗</p>
+
+      <button className="gb-button" onClick={onRestart}>
+        EXPLORE AGAIN ↗
+      </button>
+    </motion.div>
+  );
+}
+
+export default function GalaxyBirthday({
+  recipientName = "Nasima",
+  senderName = "Rafee",
+  handle = "rafee.edits",
+  onSelectPlanet,
+}) {
+  const [scene, setScene] = useState("welcome");
+  const [messageIndex, setMessageIndex] = useState(-1);
+  const [showStart, setShowStart] = useState(false);
+
+  useEffect(() => {
+    if (messageIndex >= MESSAGES.length - 1) {
+      const timer = setTimeout(() => setShowStart(true), 700);
+      return () => clearTimeout(timer);
+    }
+  }, [messageIndex]);
+
+  const startGalaxy = () => {
+    setScene("map");
+  };
+
+  const openPlanet = (id) => {
+    if (typeof onSelectPlanet === "function") {
+      onSelectPlanet(id);
+    }
+    setScene(id);
+  };
+
+  const backToMap = () => setScene("map");
+
+  const restart = () => {
+    setScene("welcome");
+    setMessageIndex(-1);
+    setShowStart(false);
+  };
+
+  const nextMessage = () => {
+    setMessageIndex((current) =>
+      Math.min(current + 1, MESSAGES.length - 1)
+    );
+  };
+
+  return (
+    <section className="gb-root">
+      <GalaxyBackground activeScene={scene} />
+
+      <div className="gb-vignette" />
+
+      <div className="gb-topbar">
+        <span className="gb-logo">✦ {handle}</span>
+        <span className="gb-status">
+          <i /> GALAXY ONLINE
+        </span>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {scene === "welcome" && (
+          <motion.div
+            key="welcome"
+            className="gb-welcome"
+            initial={{ opacity: 0, y: 25 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+          >
+            <div className="gb-welcome-character">
+              <motion.div
+                animate={{
+                  y: [0, -14, 0],
+                  rotate: [-5, 5, -5],
+                }}
+                transition={{ duration: 3, repeat: Infinity }}
+              >
+                <span>✦</span>
+                <div className="gb-character">✧</div>
+                <span>♡</span>
+              </motion.div>
+            </div>
+
+            <p className="gb-eyebrow">A LITTLE UNIVERSE FOR YOU</p>
+
+            <h1>
+              HEY, <span>{recipientName.toUpperCase()}!</span>
+            </h1>
+
+            <p className="gb-welcome-description">
+              Someone made a whole galaxy
+              <br />
+              just for you.
+            </p>
+
+            <div className="gb-chat">
+              {messageIndex >= 0 ? (
+                <motion.div
+                  key={messageIndex}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                >
+                  {MESSAGES[messageIndex]}
+                </motion.div>
+              ) : (
+                <span>A special message is waiting...</span>
+              )}
+            </div>
+
+            {!showStart ? (
+              <button
+                className="gb-button"
+                onClick={nextMessage}
+              >
+                {messageIndex < 0 ? "OPEN MESSAGE ✦" : "NEXT MESSAGE →"}
+              </button>
+            ) : (
+              <motion.button
+                className="gb-button"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                onClick={startGalaxy}
+              >
+                START YOUR GALAXY ✨
+              </motion.button>
+            )}
+
+            <p className="gb-hint">A little magic is about to begin</p>
+          </motion.div>
+        )}
+
+        {scene === "map" && (
+          <motion.div
+            key="map"
+            className="gb-map"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <SceneTitle
+              eyebrow="WELCOME TO YOUR UNIVERSE"
+              title={`${recipientName}'s Galaxy`}
+              description="Four little worlds. Four beautiful surprises."
+            />
+
+            <div className="gb-planet-map">
+              {PLANETS.map((planet, index) => (
+                <motion.button
+                  key={planet.id}
+                  className={`gb-map-planet planet-${index}`}
+                  onClick={() => openPlanet(planet.id)}
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.94 }}
+                  animate={{
+                    y: [0, -12, 0],
+                  }}
+                  transition={{
+                    duration: 3 + index * 0.5,
+                    repeat: Infinity,
+                  }}
+                >
+                  <span
+                    className="gb-map-sphere"
+                    style={{
+                      "--planet-color": planet.color,
+                    }}
+                  />
+                  <strong>{planet.name}</strong>
+                  <small>{planet.subtitle}</small>
+                  <span className="gb-explore">EXPLORE ↗</span>
+                </motion.button>
+              ))}
+            </div>
+
+            <p className="gb-map-hint">
+              ✦ Choose a planet to discover its surprise ✦
+            </p>
+          </motion.div>
+        )}
+
+        {scene === "lucky-orbit" && (
+          <motion.div key="lucky" className="gb-scene">
+            <LuckyOrbit onBack={backToMap} />
+          </motion.div>
+        )}
+
+        {scene === "memory-moon" && (
+          <motion.div key="memory" className="gb-scene">
+            <MemoryMoon onBack={backToMap} />
+          </motion.div>
+        )}
+
+        {scene === "note-nebula" && (
+          <motion.div key="notes" className="gb-scene">
+            <NoteNebula onBack={backToMap} />
+          </motion.div>
+        )}
+
+        {scene === "cake-planet" && (
+          <motion.div key="cake" className="gb-scene">
+            <CakePlanet
+              recipientName={recipientName}
+              onBack={backToMap}
+              onFinish={() => setScene("finale")}
+            />
+          </motion.div>
+        )}
+
+        {scene === "finale" && (
+          <motion.div key="finale" className="gb-scene">
+            <Finale
+              recipientName={recipientName}
+              senderName={senderName}
+              onRestart={restart}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="gb-footer">
+        MADE WITH ✦ BY {senderName}
+      </div>
+
+      <style jsx global>{`
+        .gb-root {
           position: relative;
           width: 100%;
           min-height: 100dvh;
           overflow: hidden;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: space-between;
-          box-sizing: border-box;
-          padding: 35px 18px 24px;
-          color: white;
-          text-align: center;
+          isolation: isolate;
+          background: #070414;
+          color: #fff;
           font-family: "Trebuchet MS", system-ui, sans-serif;
-          background: #080512;
-          -webkit-tap-highlight-color: transparent;
         }
 
-        .gbi-canvas {
+        .gb-canvas {
           position: fixed;
           inset: 0;
           width: 100%;
           height: 100%;
-          z-index: 0;
-          pointer-events: none;
+          z-index: -2;
+          display: block;
         }
 
-        .gbi-header {
-          position: relative;
-          z-index: 3;
-          transition: opacity .5s, transform .5s;
-        }
-
-        .gbi-header.hidden {
-          opacity: 0;
-          transform: translateY(-20px);
-          pointer-events: none;
-        }
-
-        .gbi-title {
-          margin: 0;
-          font-size: clamp(25px, 6vw, 39px);
-          font-weight: 900;
-          line-height: 1.2;
-          background: linear-gradient(120deg,#fff,#e5b4ff,#ffb8db);
-          background-clip: text;
-          -webkit-background-clip: text;
-          color: transparent;
-          filter: drop-shadow(0 0 15px rgba(199,120,255,.4));
-        }
-
-        .gbi-for {
-          color: #e8c7fa;
-          font-size: 15px;
-          margin-top: 10px;
-          letter-spacing: 2px;
-        }
-
-        .gbi-chat-stack {
-          position: fixed;
-          top: 75px;
-          left: 50%;
-          transform: translateX(-50%);
-          z-index: 5;
-          width: min(90vw, 390px);
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-          pointer-events: none;
-        }
-
-        .gbi-msg {
-          align-self: flex-start;
-          max-width: 90%;
-          background: rgba(35,19,59,.9);
-          border: 1px solid rgba(225,168,255,.55);
-          color: #fff;
-          padding: 12px 16px;
-          border-radius: 18px 18px 18px 4px;
-          font-size: 14px;
-          line-height: 1.5;
-          text-align: left;
-          box-shadow: 0 0 25px rgba(165,85,220,.2);
-          animation: gbiMsgIn .4s ease both;
-          backdrop-filter: blur(10px);
-        }
-
-        @keyframes gbiMsgIn {
-          from { opacity: 0; transform: translateY(15px) scale(.94); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-
-        .gbi-sun-dock {
-          position: fixed;
-          left: 50%;
-          top: 46%;
-          transform: translate(-50%,-50%);
-          z-index: 4;
-          transition:
-            top 1s cubic-bezier(.22,1,.36,1),
-            transform 1s cubic-bezier(.22,1,.36,1);
-          pointer-events: none;
-        }
-
-        .gbi-sun-dock.docked {
-          top: 76%;
-          transform: translate(-50%,-50%) scale(.65);
-        }
-
-        .gbi-sun-spinner {
-          position: relative;
-          width: 145px;
-          height: 145px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          animation: gbiSpin 25s linear infinite;
-        }
-
-        .gbi-corona {
-          position: absolute;
-          inset: -18px;
-          border-radius: 50%;
-          background: repeating-conic-gradient(
-            from 0deg,
-            rgba(255,220,130,.8) 0deg 5deg,
-            transparent 5deg 17deg
-          );
-          -webkit-mask-image: radial-gradient(circle,transparent 53%,#000 70%);
-          mask-image: radial-gradient(circle,transparent 53%,#000 70%);
-        }
-
-        .gbi-sun-sphere {
-          width: 112px;
-          height: 112px;
-          border-radius: 50%;
-          background: radial-gradient(
-            circle at 30% 25%,
-            #fffce5,
-            #ffd166 28%,
-            #ff8a35 65%,
-            #b5179e 100%
-          );
-          box-shadow:
-            0 0 35px rgba(255,183,77,.85),
-            0 0 85px rgba(255,107,180,.55),
-            inset -12px -12px 25px rgba(100,15,70,.45);
-          animation: gbiPulse 3s ease-in-out infinite;
-        }
-
-        @keyframes gbiSpin {
-          to { transform: rotate(360deg); }
-        }
-
-        @keyframes gbiPulse {
-          0%,100% { box-shadow: 0 0 35px rgba(255,183,77,.8),0 0 75px rgba(255,107,180,.4); }
-          50% { box-shadow: 0 0 55px rgba(255,183,77,1),0 0 110px rgba(255,107,180,.7); }
-        }
-
-        .gbi-planets {
+        .gb-vignette {
           position: fixed;
           inset: 0;
-          z-index: 6;
-          opacity: 0;
+          z-index: -1;
           pointer-events: none;
-          transition: opacity .8s ease;
-        }
-
-        .gbi-planets.visible {
-          opacity: 1;
-          pointer-events: auto;
-        }
-
-        .gbi-planet-btn {
-          position: absolute;
-          transform: translate(-50%,-50%);
-          min-width: 105px;
-          padding: 13px 12px;
-          border-radius: 20px;
-          border: 1px solid rgba(255,211,128,.65);
-          color: white;
-          background: linear-gradient(145deg,rgba(53,30,85,.95),rgba(19,11,36,.92));
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 5px;
-          font-size: 12px;
-          font-weight: 700;
-          cursor: pointer;
-          box-shadow: 0 0 20px rgba(190,110,255,.25);
-          backdrop-filter: blur(12px);
-          animation: planetFloat 4s ease-in-out infinite;
-          transition: box-shadow .3s, border-color .3s;
-        }
-
-        .gbi-planet-btn:nth-child(2) { animation-delay: .6s; }
-        .gbi-planet-btn:nth-child(3) { animation-delay: 1.1s; }
-        .gbi-planet-btn:nth-child(4) { animation-delay: 1.7s; }
-
-        .gbi-planet-btn:active {
-          transform: translate(-50%,-50%) scale(.92);
-        }
-
-        .gbi-planet-btn:hover {
-          border-color: #ffd166;
-          box-shadow: 0 0 35px rgba(255,180,220,.65);
-        }
-
-        .gbi-planet-icon {
-          font-size: 29px;
-          filter: drop-shadow(0 0 9px rgba(255,194,230,.8));
-        }
-
-        @keyframes planetFloat {
-          0%,100% { margin-top: 0; }
-          50% { margin-top: -12px; }
-        }
-
-        .gbi-footer {
-          position: relative;
-          z-index: 8;
-          margin-top: auto;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 12px;
-        }
-
-        .gbi-tap-hint {
-          color: #e6d0f5;
-          font-size: 13px;
-          margin: 0;
-        }
-
-        .gbi-btn {
-          border: 1px solid #e7c47c;
-          border-radius: 14px;
-          padding: 13px 32px;
-          font-size: 14px;
-          font-weight: 900;
-          letter-spacing: 2px;
-          color: #fff2c6;
-          background: linear-gradient(135deg,#392b29,#171122);
-          box-shadow: 0 0 25px rgba(255,201,120,.18);
-          cursor: pointer;
-          transition: transform .2s, box-shadow .2s;
-        }
-
-        .gbi-btn:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 0 30px rgba(255,201,120,.45);
-        }
-
-        .gbi-credit {
-          font-size: 11px;
-          color: rgba(255,220,240,.65);
-          letter-spacing: 2px;
-        }
-
-        /* PLANET DETAIL PANEL */
-
-        .gbi-overlay {
-          position: fixed;
-          inset: 0;
-          z-index: 20;
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          padding: 20px;
-          background: rgba(3,2,10,.83);
-          backdrop-filter: blur(13px);
-          animation: overlayIn .3s ease;
-        }
-
-        @keyframes overlayIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-
-        .gbi-panel {
-          width: min(100%,430px);
-          max-height: 86dvh;
-          overflow-y: auto;
-          position: relative;
-          padding: 28px 20px;
-          border: 1px solid rgba(224,177,255,.55);
-          border-radius: 25px;
           background:
-            radial-gradient(ellipse at top,#352052,#130d26 60%,#090613);
-          box-shadow:
-            0 0 40px rgba(164,95,255,.2),
-            inset 0 0 30px rgba(173,95,255,.06);
-          color: white;
-          scrollbar-width: thin;
-          scrollbar-color: #8052a9 transparent;
-          animation: panelIn .45s cubic-bezier(.22,1,.36,1);
+            radial-gradient(ellipse at center, transparent 25%, rgba(3,2,12,.48) 100%),
+            linear-gradient(180deg,rgba(5,3,15,.1),rgba(5,3,15,.35));
         }
 
-        @keyframes panelIn {
-          from { opacity: 0; transform: translateY(25px) scale(.94); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-
-        .gbi-close {
+        .gb-topbar {
           position: absolute;
-          top: 13px;
-          right: 15px;
-          width: 34px;
-          height: 34px;
-          border-radius: 50%;
-          border: 1px solid rgba(255,255,255,.3);
-          background: rgba(255,255,255,.08);
-          color: white;
-          font-size: 21px;
-          cursor: pointer;
-        }
-
-        .gbi-panel-title {
-          font-size: 25px;
-          font-weight: 900;
-          margin: 5px 0 8px;
-          background: linear-gradient(90deg,#ffe1a4,#f4a9e8);
-          background-clip: text;
-          -webkit-background-clip: text;
-          color: transparent;
-        }
-
-        .gbi-panel-subtitle {
-          color: #cbb4e7;
-          font-size: 13px;
-          line-height: 1.6;
-          margin-bottom: 23px;
-        }
-
-        .gbi-panel-emoji {
-          font-size: 54px;
-          margin: 10px 0;
-          filter: drop-shadow(0 0 16px rgba(255,210,140,.4));
-        }
-
-        /* LUCKY ORBIT */
-
-        .gbi-wheel {
-          width: min(245px,70vw);
-          height: min(245px,70vw);
-          border-radius: 50%;
-          margin: 22px auto;
-          position: relative;
-          border: 7px solid #e7c47c;
-          background: conic-gradient(
-            #e86aa8 0deg 60deg,
-            #7d54c8 60deg 120deg,
-            #e9a84c 120deg 180deg,
-            #b65bc8 180deg 240deg,
-            #5d77bd 240deg 300deg,
-            #e86aa8 300deg 360deg
-          );
-          box-shadow: 0 0 30px rgba(232,174,255,.35);
-        }
-
-        .gbi-wheel.spinning {
-          animation: wheelSpin 3.5s cubic-bezier(.12,.75,.15,1) forwards;
-        }
-
-        @keyframes wheelSpin {
-          to { transform: rotate(1800deg); }
-        }
-
-        .gbi-wheel-center {
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%,-50%);
-          width: 54px;
-          height: 54px;
-          border-radius: 50%;
-          background: #fff0cf;
-          color: #4c265d;
-          border: 4px solid #d5a85d;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 21px;
-        }
-
-        .gbi-result {
-          min-height: 50px;
-          color: #ffe5a5;
-          font-size: 16px;
-          font-weight: 800;
-          margin: 18px 0;
-          line-height: 1.5;
-        }
-
-        /* NOTES */
-
-        .gbi-note {
+          top: 0;
+          left: 0;
           width: 100%;
-          padding: 16px;
-          margin: 10px 0;
-          border-radius: 13px;
-          border: 1px solid rgba(223,177,255,.3);
-          background: linear-gradient(120deg,rgba(105,65,142,.4),rgba(32,20,57,.7));
-          color: #fff0fa;
-          text-align: left;
-          font-size: 14px;
-          cursor: pointer;
-          line-height: 1.5;
-          transition: background .3s;
-        }
-
-        .gbi-note.revealed {
-          border-color: #d6a2ff;
-          background: rgba(119,70,160,.38);
-        }
-
-        /* MEMORIES */
-
-        .gbi-memory-grid {
-          display: grid;
-          grid-template-columns: repeat(2,minmax(0,1fr));
-          gap: 12px;
-        }
-
-        .gbi-memory {
-          min-height: 115px;
-          border-radius: 15px;
-          border: 1px solid rgba(255,213,151,.5);
-          background: linear-gradient(145deg,#3b2455,#171126);
-          color: white;
-          padding: 13px;
+          padding: 20px 24px;
           display: flex;
+          align-items: center;
+          justify-content: space-between;
+          z-index: 20;
+          pointer-events: none;
+        }
+
+        .gb-logo {
+          font-size: 12px;
+          font-weight: 900;
+          letter-spacing: 3px;
+          color: #f4c5ff;
+          text-shadow: 0 0 15px #a855f7;
+        }
+
+        .gb-status {
+          font-size: 9px;
+          letter-spacing: 2px;
+          color: #bba6d8;
+          display: flex;
+          align-items: center;
+          gap: 7px;
+        }
+
+        .gb-status i {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: #75ffbb;
+          box-shadow: 0 0 10px #75ffbb;
+        }
+
+        .gb-welcome,
+        .gb-map,
+        .gb-scene,
+        .gb-finale {
+          position: relative;
+          z-index: 2;
+          min-height: 100dvh;
+          width: 100%;
+          display: flex;
+          flex-direction: column;
           align-items: center;
           justify-content: center;
-          flex-direction: column;
-          gap: 9px;
-          font-size: 12px;
-          line-height: 1.5;
-          cursor: pointer;
+          padding: 100px 22px 70px;
+          text-align: center;
         }
 
-        .gbi-memory.revealed {
-          background: linear-gradient(145deg,#8b4b9c,#38204e);
-          border-color: #ffcae5;
-        }
-
-        /* CAKE */
-
-        .gbi-cake {
-          position: relative;
-          width: 190px;
-          height: 190px;
-          margin: 10px auto 20px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: flex-end;
-          animation: cakeFloat 3s ease-in-out infinite;
-        }
-
-        @keyframes cakeFloat {
-          0%,100% { transform: translateY(0); }
-          50% { transform: translateY(-8px); }
-        }
-
-        .gbi-candle {
-          width: 9px;
-          height: 40px;
-          background: repeating-linear-gradient(45deg,#fff,#fff 5px,#f5a6cf 5px,#f5a6cf 10px);
-          border-radius: 3px;
-          position: absolute;
-          top: 25px;
-          z-index: 3;
-        }
-
-        .gbi-flame {
-          position: absolute;
-          top: 5px;
-          left: -5px;
-          width: 19px;
-          height: 27px;
-          border-radius: 50% 50% 45% 45%;
-          background: radial-gradient(circle at 50% 70%,#fff8b2,#ffba42 55%,#ff6b35);
-          filter: drop-shadow(0 0 12px #ffca5b);
-          animation: flameFlicker .5s ease-in-out infinite alternate;
-        }
-
-        @keyframes flameFlicker {
-          from { transform: rotate(-7deg) scale(.9); }
-          to { transform: rotate(7deg) scale(1.1); }
-        }
-
-        .gbi-cake-top {
-          position: absolute;
-          bottom: 95px;
-          width: 125px;
-          height: 35px;
+        .gb-welcome-character {
+          width: 140px;
+          height: 140px;
+          display: grid;
+          place-items: center;
+          margin-bottom: 24px;
           border-radius: 50%;
-          background: #ffb9db;
-          border: 3px solid #ffe3f0;
-          z-index: 2;
+          background: radial-gradient(circle,rgba(202,139,255,.22),transparent 70%);
+          filter: drop-shadow(0 0 25px rgba(184,105,255,.45));
         }
 
-        .gbi-cake-body {
-          width: 125px;
-          height: 75px;
-          border-radius: 8px 8px 22px 22px;
-          background: linear-gradient(90deg,#a64a9a,#f7a4d0,#a64a9a);
-          position: absolute;
-          bottom: 25px;
-          box-shadow: 0 9px 0 #6b326e;
+        .gb-character {
+          font-size: 85px;
+          line-height: 1;
+          color: #f6d5ff;
+          text-shadow: 0 0 20px #ba6bff,0 0 50px #8134d9;
         }
 
-        .gbi-cake-body::before {
-          content: "♥ ♥ ♥";
+        .gb-welcome-character span {
+          color: #ffe2a1;
+          font-size: 23px;
+          text-shadow: 0 0 15px #ffb74d;
+        }
+
+        .gb-eyebrow {
+          font-size: 10px;
+          letter-spacing: 4px;
+          color: #d4a8ff;
+          font-weight: 800;
+        }
+
+        .gb-welcome h1 {
+          font-size: clamp(35px,9vw,66px);
+          line-height: 1.12;
+          font-weight: 900;
+          margin: 16px 0;
+          letter-spacing: -1px;
+          text-shadow: 0 0 30px rgba(185,115,255,.5);
+        }
+
+        .gb-welcome h1 span {
+          color: #f2b3e5;
+          text-shadow: 0 0 24px #e15db9;
+        }
+
+        .gb-welcome-description {
+          font-size: clamp(16px,4vw,21px);
+          color: #e1d3f6;
+          line-height: 1.8;
+        }
+
+        .gb-chat {
+          min-height: 60px;
+          width: min(100%,360px);
+          margin: 24px auto;
+          display: grid;
+          place-items: center;
+          color: #fff0ff;
+          font-size: 14px;
+          line-height: 1.6;
+          padding: 13px 18px;
+          border: 1px solid rgba(215,168,255,.3);
+          border-radius: 14px;
+          background: rgba(25,13,48,.65);
+          box-shadow: 0 10px 35px rgba(0,0,0,.2);
+          backdrop-filter: blur(12px);
+        }
+
+        .gb-chat span {
+          color: #a99abb;
+        }
+
+        .gb-button {
+          border: 1px solid rgba(255,220,255,.55);
+          border-radius: 999px;
+          padding: 15px 27px;
+          color: #180d2b;
+          background: linear-gradient(135deg,#f7d2ff,#bb85ff 55%,#f4a7d5);
+          font-size: 11px;
+          font-weight: 900;
+          letter-spacing: 2px;
+          box-shadow: 0 0 28px rgba(185,115,255,.35),0 8px 25px rgba(0,0,0,.3);
+          cursor: pointer;
+          transition: filter .2s, transform .2s;
+        }
+
+        .gb-button:hover {
+          filter: brightness(1.13);
+          transform: translateY(-2px);
+        }
+
+        .gb-button:disabled {
+          opacity: .6;
+          cursor: wait;
+        }
+
+        .gb-hint {
+          margin-top: 25px;
+          font-size: 11px;
+          letter-spacing: 1px;
+          color: #9e8bb7;
+        }
+
+        .gb-footer {
           position: absolute;
-          top: 25px;
+          z-index: 10;
+          bottom: 15px;
           left: 0;
           width: 100%;
           text-align: center;
-          color: white;
-          font-size: 14px;
+          font-size: 8px;
+          letter-spacing: 3px;
+          color: rgba(215,190,239,.55);
+          pointer-events: none;
         }
 
-        .gbi-cake-base {
+        .gb-scene-title {
+          position: relative;
+          z-index: 4;
+          margin: 0 auto 25px;
+          text-align: center;
+        }
+
+        .gb-scene-title h2 {
+          font-size: clamp(27px,7vw,43px);
+          margin: 10px 0;
+          font-weight: 900;
+          color: #f7eaff;
+          text-shadow: 0 0 22px rgba(183,108,255,.65);
+        }
+
+        .gb-scene-title p {
+          color: #c7b6df;
+          font-size: 13px;
+          line-height: 1.6;
+        }
+
+        .gb-planet-map {
+          width: min(100%,620px);
+          min-height: 390px;
+          position: relative;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          align-items: center;
+          justify-items: center;
+          gap: 26px 14px;
+          padding: 15px 0;
+        }
+
+        .gb-map-planet {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 7px;
+          width: 100%;
+          max-width: 190px;
+          background: transparent;
+          color: #fff;
+          border: 0;
+          cursor: pointer;
+          text-align: center;
+        }
+
+        .gb-map-sphere {
+          position: relative;
+          width: clamp(82px,22vw,115px);
+          height: clamp(82px,22vw,115px);
+          border-radius: 50%;
+          background:
+            radial-gradient(circle at 28% 25%,#fff 0%,var(--planet-color) 10%,transparent 27%),
+            radial-gradient(circle at 65% 72%,#17102b 0%,var(--planet-color) 55%,#080514 100%);
+          box-shadow:
+            inset -15px -12px 28px rgba(0,0,0,.6),
+            inset 6px 5px 15px rgba(255,255,255,.45),
+            0 0 22px var(--planet-color),
+            0 0 55px color-mix(in srgb,var(--planet-color),transparent 45%);
+          border: 1px solid rgba(255,255,255,.35);
+        }
+
+        .gb-map-sphere::before {
+          content: "";
           position: absolute;
-          bottom: 14px;
-          width: 160px;
+          inset: 12% 4%;
+          border-radius: 50%;
+          border-top: 3px solid rgba(255,255,255,.32);
+          transform: rotate(-28deg);
+        }
+
+        .gb-map-planet strong {
+          font-size: 14px;
+          color: #fff0ff;
+          text-shadow: 0 0 12px #bc83ff;
+        }
+
+        .gb-map-planet small {
+          font-size: 10px;
+          color: #bbaad0;
+        }
+
+        .gb-explore {
+          margin-top: 3px;
+          color: #f4c7ff;
+          font-size: 9px;
+          letter-spacing: 2px;
+          border-bottom: 1px solid rgba(236,190,255,.45);
+          padding-bottom: 4px;
+        }
+
+        .gb-map-hint {
+          color: #b9a6d0;
+          font-size: 11px;
+          letter-spacing: 1px;
+          margin-top: 10px;
+        }
+
+        .gb-subscene {
+          position: relative;
+          width: min(100%,650px);
+          min-height: 580px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 30px 0;
+        }
+
+        .gb-wheel-wrap {
+          width: min(74vw,290px);
+          height: min(74vw,290px);
+          position: relative;
+          margin: 18px auto 30px;
+        }
+
+        .gb-wheel {
+          position: absolute;
+          inset: 0;
+          border-radius: 50%;
+          border: 7px solid #f4d4ff;
+          overflow: hidden;
+          box-shadow: 0 0 35px #b56bff,0 0 90px rgba(181,107,255,.3);
+        }
+
+        .gb-wheel-slice {
+          position: absolute;
+          width: 50%;
+          height: 50%;
+          top: 0;
+          left: 25%;
+          transform-origin: 50% 100%;
+          clip-path: polygon(50% 100%,0 0,100% 0);
+          display: flex;
+          align-items: flex-start;
+          justify-content: center;
+          padding-top: 14px;
+          color: #fff;
+          font-size: 24px;
+          border: 1px solid rgba(255,255,255,.3);
+        }
+
+        .gb-wheel-center {
+          position: absolute;
+          width: 62px;
+          height: 62px;
+          border-radius: 50%;
+          background: radial-gradient(circle,#fff0bd,#c477e9 65%,#48206d);
+          border: 4px solid #f6dcff;
+          display: grid;
+          place-items: center;
+          color: #fff;
+          font-size: 27px;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%,-50%);
+          box-shadow: 0 0 20px #f1bfff;
+        }
+
+        .gb-wheel-pointer {
+          position: absolute;
+          z-index: 5;
+          top: -16px;
+          left: 50%;
+          transform: translateX(-50%);
+          color: #ffe0a4;
+          font-size: 27px;
+          text-shadow: 0 0 10px #ffc66e;
+        }
+
+        .gb-result {
+          margin: 0 auto 22px;
+          padding: 13px 18px;
+          width: min(100%,360px);
+          border-radius: 14px;
+          border: 1px solid #c48bff;
+          background: rgba(40,17,64,.8);
+          color: #ffe6ff;
+          font-size: 14px;
+          box-shadow: 0 0 25px rgba(191,112,255,.25);
+        }
+
+        .gb-back {
+          margin-top: 24px;
+          background: transparent;
+          color: #c9b3e8;
+          border: 0;
+          font-size: 12px;
+          cursor: pointer;
+        }
+
+        .gb-memory-sky {
+          position: relative;
+          width: min(100%,350px);
+          height: 260px;
+          margin: 10px auto;
+          border-radius: 50%;
+          background: radial-gradient(ellipse,rgba(69,61,135,.35),transparent 70%);
+        }
+
+        .gb-moon {
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%,-50%);
+          width: 125px;
+          height: 125px;
+          border-radius: 50%;
+          display: grid;
+          place-items: center;
+          font-size: 90px;
+          color: #d7d7ff;
+          background: radial-gradient(circle at 30% 25%,#fff,#c2c6ec 38%,#5d6092 80%);
+          box-shadow: 0 0 35px rgba(176,184,255,.7),inset -18px -10px 25px rgba(0,0,0,.3);
+        }
+
+        .gb-memory-star {
+          position: absolute;
+          border: 0;
+          background: transparent;
+          color: #ffe6a0;
+          font-size: 30px;
+          cursor: pointer;
+          text-shadow: 0 0 16px #ffe5a1;
+        }
+
+        .star-0 { top: 12%; left: 13%; }
+        .star-1 { top: 4%; right: 14%; }
+        .star-2 { bottom: 13%; left: 12%; }
+        .star-3 { bottom: 7%; right: 12%; }
+        .star-4 { top: 48%; right: 0; }
+
+        .gb-message-card {
+          position: relative;
+          z-index: 8;
+          width: min(90%,370px);
+          padding: 24px;
+          margin: 10px auto;
+          border: 1px solid rgba(222,173,255,.65);
+          border-radius: 18px;
+          background: rgba(23,12,43,.94);
+          box-shadow: 0 0 40px rgba(183,111,255,.3);
+          backdrop-filter: blur(15px);
+        }
+
+        .gb-message-card span {
+          color: #d9a5ff;
+          font-size: 9px;
+          letter-spacing: 3px;
+        }
+
+        .gb-message-card p {
+          color: #fff2ff;
+          font-size: 17px;
+          line-height: 1.6;
+          margin: 18px 0;
+        }
+
+        .gb-message-card button {
+          background: transparent;
+          border: 1px solid #b889e5;
+          border-radius: 20px;
+          padding: 8px 20px;
+          color: white;
+        }
+
+        .gb-notes {
+          display: grid;
+          grid-template-columns: repeat(3,1fr);
+          gap: 18px;
+          width: min(100%,390px);
+          margin: 25px auto;
+        }
+
+        .gb-note-rock {
+          min-height: 105px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          border: 1px solid rgba(218,175,255,.5);
+          border-radius: 17px;
+          color: #fff;
+          background: radial-gradient(circle at 35% 25%,#a56bd5,#40216d 55%,#140c2b);
+          box-shadow: inset -8px -8px 20px rgba(0,0,0,.45),0 0 22px rgba(168,103,231,.3);
+          cursor: pointer;
+        }
+
+        .gb-note-rock span {
+          font-size: 35px;
+          color: #ffe0ff;
+          text-shadow: 0 0 15px white;
+        }
+
+        .gb-note-rock small {
+          font-size: 8px;
+          letter-spacing: 1px;
+          color: #e5d4ff;
+        }
+
+        .gb-cake-stage {
+          position: relative;
+          width: 280px;
+          height: 245px;
+          display: grid;
+          place-items: center;
+        }
+
+        .gb-cake-glow {
+          position: absolute;
+          width: 230px;
+          height: 150px;
+          border-radius: 50%;
+          background: #a54de8;
+          filter: blur(65px);
+          opacity: .55;
+        }
+
+        .gb-cake-emoji {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          animation: gbCakeFloat 3s ease-in-out infinite;
+          filter: drop-shadow(0 0 20px rgba(255,125,208,.5));
+        }
+
+        .gb-cake-candles {
+          font-size: 32px;
+          letter-spacing: 8px;
+        }
+
+        .gb-cake-top {
+          color: #ffe2a7;
+          letter-spacing: 15px;
+          font-size: 17px;
+        }
+
+        .gb-cake-body {
+          font-size: 112px;
+          line-height: 1.2;
+        }
+
+        .gb-cake-platform {
+          width: 220px;
           height: 20px;
           border-radius: 50%;
-          background: linear-gradient(90deg,#c6a4ff,#fff1dc,#c6a4ff);
-          box-shadow: 0 0 15px rgba(224,184,255,.5);
+          background: linear-gradient(90deg,#5c2691,#f0aaff,#6b329c);
+          box-shadow: 0 0 30px #c57aff;
         }
 
-        .gbi-letter {
-          padding: 22px 17px;
-          border-radius: 15px;
-          background: #fff4e6;
-          color: #38213b;
-          line-height: 1.8;
-          font-size: 14px;
-          text-align: left;
-          animation: panelIn .4s ease;
+        @keyframes gbCakeFloat {
+          0%,100% { transform: translateY(0) rotate(-2deg); }
+          50% { transform: translateY(-13px) rotate(2deg); }
         }
 
-        .gbi-letter h3 {
+        .gb-wish-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 50;
+          display: grid;
+          place-items: center;
+          padding: 20px;
+          background: rgba(5,2,15,.9);
+          backdrop-filter: blur(10px);
+        }
+
+        .gb-wish-overlay div {
           text-align: center;
-          color: #bd438c;
-          font-size: 21px;
-          margin: 0 0 15px;
+          color: #fff;
+          font-size: 50px;
         }
 
-        @media(max-width:480px) {
-          .gbi-root {
-            padding: 32px 12px 23px;
+        .gb-wish-overlay h2 {
+          font-size: 24px;
+          color: #f1c5ff;
+          margin: 15px 0;
+        }
+
+        .gb-wish-overlay p {
+          font-size: 13px;
+          color: #cdb9e3;
+        }
+
+        .gb-finale {
+          overflow: hidden;
+        }
+
+        .gb-fireworks {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+        }
+
+        .gb-fireworks span {
+          position: absolute;
+          color: #ffe0a3;
+          font-size: 15px;
+          text-shadow: 0 0 15px #ffc66d;
+        }
+
+        .gb-final-cake {
+          font-size: 95px;
+          filter: drop-shadow(0 0 30px #d36aff);
+        }
+
+        .gb-finale h1 {
+          font-size: clamp(46px,12vw,85px);
+          line-height: .98;
+          font-weight: 1000;
+          letter-spacing: 2px;
+          margin: 20px 0;
+          color: #fff1ff;
+          text-shadow: 0 0 12px #e5a5ff,0 0 35px #ad5cff,0 0 75px #7d32cf;
+        }
+
+        .gb-finale h2 {
+          color: #ffc4ec;
+          font-size: 25px;
+          text-shadow: 0 0 18px #e45bb8;
+        }
+
+        .gb-finale p {
+          width: min(100%,390px);
+          margin: 20px auto;
+          color: #d9c9ec;
+          font-size: 14px;
+          line-height: 1.9;
+        }
+
+        .gb-final-sign {
+          color: #f3b9ec !important;
+          font-weight: 800;
+        }
+
+        @media (max-width: 600px) {
+          .gb-topbar {
+            padding: 17px 16px;
           }
 
-          .gbi-planet-btn {
-            min-width: 94px;
-            padding: 11px 8px;
-            font-size: 11px;
+          .gb-welcome,
+          .gb-map,
+          .gb-scene,
+          .gb-finale {
+            padding: 85px 16px 60px;
           }
 
-          .gbi-planet-icon {
-            font-size: 26px;
+          .gb-planet-map {
+            gap: 24px 5px;
+            min-height: 350px;
           }
 
-          .gbi-sun-spinner {
-            width: 125px;
-            height: 125px;
+          .gb-map-planet small {
+            max-width: 145px;
+            line-height: 1.4;
           }
 
-          .gbi-sun-sphere {
-            width: 95px;
-            height: 95px;
+          .gb-subscene {
+            min-height: 560px;
           }
 
-          .gbi-panel {
-            padding: 26px 16px;
+          .gb-notes {
+            gap: 12px;
+          }
+
+          .gb-note-rock {
+            min-height: 90px;
+          }
+
+          .gb-note-rock span {
+            font-size: 28px;
           }
         }
 
+        @media (prefers-reduced-motion: reduce) {
+          .gb-root *,
+          .gb-root *::before,
+          .gb-root *::after {
+            animation-duration: .01ms !important;
+            transition-duration: .01ms !important;
+          }
+        }
       `}</style>
-
-      <canvas
-        ref={canvasRef}
-        className="gbi-canvas"
-        aria-hidden="true"
-      />
-
-      {/* HEADER */}
-
-      <header className={`gbi-header ${docked ? "hidden" : ""}`}>
-        <h1 className="gbi-title">
-          Someone made a whole galaxy
-          <br />
-          for you ✨
-        </h1>
-
-        <p className="gbi-for">
-          A little universe for {recipientName} 💗
-        </p>
-      </header>
-
-      {/* CHAT MESSAGES */}
-
-      {visibleMessages.length > 0 && !docked && (
-        <div className="gbi-chat-stack" aria-live="polite">
-          {visibleMessages.map((message, index) => (
-            <div key={index} className="gbi-msg">
-              {message}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* GALAXY SUN */}
-
-      <div
-        className={`gbi-sun-dock ${docked ? "docked" : ""}`}
-        aria-hidden="true"
-      >
-        <div className="gbi-sun-spinner">
-          <div className="gbi-corona" />
-          <div className="gbi-sun-sphere" />
-        </div>
-      </div>
-
-      {/* PLANET MAP */}
-
-      <div className={`gbi-planets ${docked ? "visible" : ""}`}>
-        {PLANETS.map((planet) => (
-          <button
-            key={planet.id}
-            type="button"
-            className="gbi-planet-btn"
-            style={{
-              top: planet.top,
-              left: planet.left,
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              openPlanet(planet);
-            }}
-          >
-            <span className="gbi-planet-icon">
-              {planet.icon}
-            </span>
-
-            <span>{planet.name}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* FOOTER */}
-
-      <footer className="gbi-footer">
-        {!docked && (
-          <>
-            <p className="gbi-tap-hint">
-              Tap anywhere to continue your journey
-            </p>
-
-            <button
-              type="button"
-              className="gbi-btn"
-              onClick={handleEnter}
-            >
-              ✦ ENTER GALAXY ✦
-            </button>
-          </>
-        )}
-
-        {docked && (
-          <p className="gbi-tap-hint">
-            Choose a planet and discover your surprises ✨
-          </p>
-        )}
-
-        <div className="gbi-credit">
-          MADE WITH LOVE BY {senderName} · @{handle}
-        </div>
-      </footer>
-
-      {/* PLANET EXPERIENCES */}
-
-      {activePlanet && (
-        <div
-          className="gbi-overlay"
-          onClick={closePlanet}
-        >
-          <div
-            className="gbi-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="gbi-close"
-              onClick={closePlanet}
-              aria-label="Close"
-            >
-              ×
-            </button>
-
-            {/* LUCKY ORBIT */}
-
-            {activePlanet === "lucky-orbit" && (
-              <>
-                <div className="gbi-panel-emoji">🎡</div>
-
-                <h2 className="gbi-panel-title">
-                  Lucky Orbit
-                </h2>
-
-                <p className="gbi-panel-subtitle">
-                  Spin the wheel and discover your birthday wish!
-                </p>
-
-                <div
-                  className={`gbi-wheel ${spinning ? "spinning" : ""}`}
-                >
-                  <div className="gbi-wheel-center">
-                    ✨
-                  </div>
-                </div>
-
-                <div className="gbi-result">
-                  {wheelResult || "Your little surprise is waiting..."}
-                </div>
-
-                <button
-                  className="gbi-btn"
-                  type="button"
-                  disabled={spinning}
-                  onClick={spinWheel}
-                  style={{ opacity: spinning ? .5 : 1 }}
-                >
-                  {spinning ? "SPINNING..." : "SPIN YOUR LUCK ✨"}
-                </button>
-              </>
-            )}
-
-            {/* NOTE NEBULA */}
-
-            {activePlanet === "note-nebula" && (
-              <>
-                <div className="gbi-panel-emoji">💌</div>
-
-                <h2 className="gbi-panel-title">
-                  Note Nebula
-                </h2>
-
-                <p className="gbi-panel-subtitle">
-                  Little messages floating through the galaxy.
-                  Tap each star to reveal a note.
-                </p>
-
-                {NOTES.map((note, index) => {
-                  const revealed = revealedNotes.includes(index);
-
-                  return (
-                    <button
-                      key={index}
-                      type="button"
-                      className={`gbi-note ${revealed ? "revealed" : ""}`}
-                      onClick={() => revealNote(index)}
-                    >
-                      {revealed
-                        ? note
-                        : `✦ Star Message ${index + 1} — Tap to reveal`}
-                    </button>
-                  );
-                })}
-
-                <p className="gbi-panel-subtitle" style={{ marginTop: 18 }}>
-                  {revealedNotes.length} of {NOTES.length} messages discovered ✨
-                </p>
-              </>
-            )}
-
-            {/* MEMORY MOON */}
-
-            {activePlanet === "memory-moon" && (
-              <>
-                <div className="gbi-panel-emoji">🌙</div>
-
-                <h2 className="gbi-panel-title">
-                  Memory Moon
-                </h2>
-
-                <p className="gbi-panel-subtitle">
-                  Every beautiful moment deserves a place in the stars.
-                  Open the little memory cards.
-                </p>
-
-                <div className="gbi-memory-grid">
-                  {MEMORIES.map((memory, index) => {
-                    const revealed = revealedMemories.includes(index);
-
-                    return (
-                      <button
-                        key={index}
-                        type="button"
-                        className={`gbi-memory ${revealed ? "revealed" : ""}`}
-                        onClick={() => revealMemory(index)}
-                      >
-                        <span style={{ fontSize: 25 }}>
-                          {revealed ? "💗" : "✦"}
-                        </span>
-
-                        <span>
-                          {revealed
-                            ? memory
-                            : `Memory ${index + 1}`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <p className="gbi-panel-subtitle" style={{ marginTop: 18 }}>
-                  {revealedMemories.length} beautiful memories unlocked 🌸
-                </p>
-              </>
-            )}
-
-            {/* CAKE PLANET */}
-
-            {activePlanet === "cake-planet" && (
-              <>
-                <div className="gbi-panel-emoji">🎂</div>
-
-                <h2 className="gbi-panel-title">
-                  Cake Planet
-                </h2>
-
-                <p className="gbi-panel-subtitle">
-                  A little birthday celebration made especially for you!
-                </p>
-
-                {!letterOpen ? (
-                  <>
-                    <div className="gbi-cake">
-                      <div className="gbi-candle">
-                        {cakeLit && <div className="gbi-flame" />}
-                      </div>
-
-                      <div className="gbi-cake-top" />
-                      <div className="gbi-cake-body" />
-                      <div className="gbi-cake-base" />
-                    </div>
-
-                    <p className="gbi-panel-subtitle">
-                      {cakeLit
-                        ? "Make a wish, birthday girl! 💗"
-                        : "Light your birthday candle first!"}
-                    </p>
-
-                    <button
-                      type="button"
-                      className="gbi-btn"
-                      onClick={() => setCakeLit(true)}
-                    >
-                      {cakeLit ? "CANDLE IS LIT ✨" : "LIGHT THE CANDLE 🕯️"}
-                    </button>
-
-                    {cakeLit && (
-                      <button
-                        type="button"
-                        className="gbi-btn"
-                        style={{ marginTop: 14 }}
-                        onClick={() => setLetterOpen(true)}
-                      >
-                        OPEN YOUR LETTER 💌
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <div className="gbi-letter">
-                    <h3>Happy Birthday, {recipientName}! 💗</h3>
-
-                    Dear {recipientName},
-
-                    <br /><br />
-
-                    Today is your special day, and I hope this new
-                    chapter of your life brings you endless happiness,
-                    beautiful memories and countless reasons to smile.
-
-                    <br /><br />
-
-                    May every dream in your heart find its way to
-                    reality. Keep shining, keep smiling and never
-                    forget how special you are.
-
-                    <br /><br />
-
-                    You deserve a universe full of happiness.
-
-                    <br /><br />
-
-                    With lots of warm wishes,
-
-                    <br />
-
-                    <strong>{senderName} ❤️</strong>
-
-                    <br /><br />
-
-                    <div style={{ textAlign: "center", fontSize: 22 }}>
-                      ✨ 🌷 🎂 💗 🌙
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      )}
     </section>
   );
 }
